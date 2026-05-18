@@ -17,21 +17,26 @@ final class ChatViewModel {
     private let client: any ACPClientProtocol
     private var currentStreamTask: Task<Void, Error>?
     private var meta: ZeroClawMetaInfo?
-    private var modelName: String?
+
+    let conversationStore: ConversationStore
+    let modelPicker: ModelPickerViewModel
+    let permissionApproval: PermissionApprovalViewModel
 
     var displayModel: String {
-        modelName ?? meta?.defaultModel ?? "unknown"
+        modelPicker.selectedModel.isEmpty ? "unknown" : modelPicker.selectedModel
     }
 
     enum ConnectionStatus: Equatable {
-        case disconnected
-        case connecting
-        case connected
+        case disconnected, connecting, connected
         case error(String)
     }
 
     init(client: some ACPClientProtocol) {
         self.client = client
+        conversationStore = ConversationStore()
+        modelPicker = ModelPickerViewModel()
+        permissionApproval = PermissionApprovalViewModel()
+        permissionApproval.configure(client: client)
     }
 
     func connect() async {
@@ -45,6 +50,9 @@ final class ChatViewModel {
             try await client.connect(to: config)
             let initResult = try await client.initialize()
             meta = initResult.meta?.zeroclaw
+            modelPicker.loadFromMetadata(meta ?? ZeroClawMetaInfo(
+                defaultModel: nil, maxSessions: nil, sessionTimeoutSecs: nil
+            ))
             isConnected = true
             connectionStatus = .connected
         } catch {
@@ -56,8 +64,21 @@ final class ChatViewModel {
         do {
             let result = try await client.createSession(cwd: cwd)
             sessionId = result.sessionId
+            conversationStore.startNew(
+                title: "New Chat",
+                modelName: modelPicker.selectedModel,
+                serverURL: serverURL
+            )
         } catch {
             errorMessage = "Failed to create session: \(error.localizedDescription)"
+        }
+    }
+
+    func restoreConversation(_ conversation: ConversationRecord) {
+        messages = conversationStore.restoreMessages(from: conversation)
+        conversationStore.selectConversation(conversation)
+        if !conversation.modelName.isEmpty {
+            modelPicker.selectModel(conversation.modelName)
         }
     }
 
@@ -89,6 +110,7 @@ final class ChatViewModel {
                     }
                 )
                 await finalizeMessage(assistantID)
+                await persistIfNeeded()
             } catch {
                 if !Task.isCancelled {
                     errorMessage = error.localizedDescription
@@ -122,6 +144,17 @@ final class ChatViewModel {
 
     func clearMessages() {
         messages.removeAll()
+    }
+
+    func loadConversations() {
+        conversationStore.refresh()
+    }
+
+    func deleteConversation(_ conversation: ConversationRecord) {
+        conversationStore.deleteConversation(conversation)
+        if conversationStore.activeConversation == nil {
+            clearMessages()
+        }
     }
 
     // MARK: - Private
@@ -158,10 +191,10 @@ final class ChatViewModel {
         case "tool_call_update":
             if
                 let callId = update.toolCallId,
-                let idx = messages[idx].toolCalls?.firstIndex(where: { $0.id == callId })
+                let callIdx = messages[idx].toolCalls?.firstIndex(where: { $0.id == callId })
             {
-                messages[idx].toolCalls?[idx].result = update.rawOutput
-                messages[idx].toolCalls?[idx].status = update.status == "finished" ? .finished : .error
+                messages[idx].toolCalls?[callIdx].result = update.rawOutput
+                messages[idx].toolCalls?[callIdx].status = update.status == "finished" ? .finished : .error
             }
         default:
             break
@@ -172,5 +205,10 @@ final class ChatViewModel {
         guard let idx = messages.firstIndex(where: { $0.id == messageId }) else { return }
         messages[idx].isStreaming = false
         messages[idx].isThinking = false
+    }
+
+    private func persistIfNeeded() async {
+        guard let active = conversationStore.activeConversation else { return }
+        conversationStore.saveMessages(messages, to: active)
     }
 }

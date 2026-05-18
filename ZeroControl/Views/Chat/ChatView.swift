@@ -6,6 +6,7 @@ struct ChatView: View {
     @FocusState private var isInputFocused: Bool
 
     let viewModel: ChatViewModel
+    @Binding var showModelPicker: Bool
 
     var body: some View {
         VStack(spacing: 0) {

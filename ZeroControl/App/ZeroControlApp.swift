@@ -1,14 +1,29 @@
+import SwiftData
 import SwiftUI
 
 @main
 struct ZeroControlApp: App {
-    @State private var chatVM = ChatViewModel(client: ACPClient())
+    @State private var chatVM: ChatViewModel
+
+    init() {
+        let vm = ChatViewModel(client: ACPClient())
+        _chatVM = State(initialValue: vm)
+
+        let schema = Schema([ConversationRecord.self, MessageRecord.self])
+        let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
+        if let container = try? ModelContainer(for: schema, configurations: config) {
+            Task { @MainActor in
+                vm.conversationStore.configure(container: container)
+            }
+        }
+    }
 
     var body: some Scene {
         WindowGroup {
             ContentView(viewModel: chatVM)
         }
         .windowResizability(.contentSize)
+        .modelContainer(for: ConversationRecord.self)
 
         #if os(macOS)
             Settings {
@@ -20,12 +35,20 @@ struct ZeroControlApp: App {
 
 struct ContentView: View {
     let viewModel: ChatViewModel
+    @State private var showModelPicker = false
+    @State private var showPermissionSheet = false
 
     var body: some View {
         NavigationSplitView {
-            SidebarView(viewModel: viewModel)
+            SidebarView(viewModel: viewModel, showModelPicker: $showModelPicker)
         } detail: {
-            ChatView(viewModel: viewModel)
+            ChatView(viewModel: viewModel, showModelPicker: $showModelPicker)
+        }
+        .sheet(isPresented: $showModelPicker) {
+            ModelPickerView(viewModel: viewModel.modelPicker)
+        }
+        .sheet(isPresented: $showPermissionSheet) {
+            PermissionApprovalSheet(viewModel: viewModel.permissionApproval)
         }
         .onAppear {
             if
@@ -35,11 +58,16 @@ struct ContentView: View {
                 viewModel.serverURL = savedURL
             }
         }
+        .onChange(of: viewModel.permissionApproval.pendingPermission != nil) { _, hasPermission in
+            showPermissionSheet = hasPermission
+        }
     }
 }
 
 struct SidebarView: View {
     let viewModel: ChatViewModel
+    @Binding var showModelPicker: Bool
+    @State private var searchText = ""
 
     var body: some View {
         List {
@@ -53,9 +81,19 @@ struct SidebarView: View {
                             .lineLimit(1)
                     }
                     if viewModel.isConnected {
-                        Text("Model: \(viewModel.displayModel)")
-                            .font(.caption2)
-                            .foregroundStyle(.tertiary)
+                        HStack {
+                            Text("Model:")
+                                .font(.caption2)
+                                .foregroundStyle(.tertiary)
+                            Text(viewModel.displayModel)
+                                .font(.caption2)
+                                .fontWeight(.medium)
+                        }
+                        Button("Change Model") {
+                            showModelPicker = true
+                        }
+                        .buttonStyle(.link)
+                        .font(.caption)
                     }
                 }
                 .padding(.vertical, DesignTokens.Spacing.xs)
@@ -80,8 +118,34 @@ struct SidebarView: View {
                 )
                 .disabled(!viewModel.isConnected)
             }
+
+            Section("Conversations") {
+                if viewModel.conversationStore.conversations.isEmpty {
+                    Text("No saved conversations")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                }
+                ForEach(filteredConversations) { conversation in
+                    ConversationRow(
+                        conversation: conversation,
+                        isActive: viewModel.conversationStore.activeConversation?.id == conversation.id,
+                        onSelect: { viewModel.restoreConversation(conversation) },
+                        onDelete: { viewModel.deleteConversation(conversation) }
+                    )
+                }
+            }
         }
         .listStyle(.sidebar)
+        .searchable(text: $searchText, prompt: "Search conversations")
+    }
+
+    private var filteredConversations: [ConversationRecord] {
+        let convs = viewModel.conversationStore.conversations
+        guard !searchText.isEmpty else { return convs }
+        return convs.filter {
+            $0.title.localizedCaseInsensitiveContains(searchText) ||
+                $0.lastPreview.localizedCaseInsensitiveContains(searchText)
+        }
     }
 
     private var connectionBadge: StatusBadge.Status {
@@ -90,6 +154,44 @@ struct SidebarView: View {
         case .connected: .connected
         case .error: .error
         case .disconnected: .disconnected
+        }
+    }
+}
+
+struct ConversationRow: View {
+    let conversation: ConversationRecord
+    let isActive: Bool
+    let onSelect: () -> Void
+    let onDelete: () -> Void
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(conversation.title)
+                    .font(.body)
+                    .fontWeight(isActive ? .semibold : .regular)
+                    .lineLimit(1)
+                if !conversation.lastPreview.isEmpty {
+                    Text(conversation.lastPreview)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Text(conversation.updatedAt, style: .relative)
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+            }
+            Spacer()
+            if isActive {
+                Circle()
+                    .fill(.blue)
+                    .frame(width: 6, height: 6)
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { onSelect() }
+        .contextMenu {
+            Button("Delete", role: .destructive, action: onDelete)
         }
     }
 }
