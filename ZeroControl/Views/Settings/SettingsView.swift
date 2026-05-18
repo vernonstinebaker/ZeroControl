@@ -4,6 +4,7 @@ struct SettingsView: View {
     let viewModel: ChatViewModel
     @State private var urlText: String = ""
     @State private var tokenText: String = ""
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         Form {
@@ -24,7 +25,12 @@ struct SettingsView: View {
                         viewModel.serverURL = urlText
                         viewModel.authToken = tokenText.isEmpty ? nil : tokenText
                         UserDefaults.standard.set(urlText, forKey: "serverURL")
-                        Task { await viewModel.connect() }
+                        Task {
+                            await viewModel.connect()
+                            if viewModel.isConnected {
+                                dismiss()
+                            }
+                        }
                     }
                     .buttonStyle(.borderedProminent)
 

@@ -37,10 +37,15 @@ struct ContentView: View {
     let viewModel: ChatViewModel
     @State private var showModelPicker = false
     @State private var showPermissionSheet = false
+    @State private var showSettings = false
 
     var body: some View {
         NavigationSplitView {
-            SidebarView(viewModel: viewModel, showModelPicker: $showModelPicker)
+            SidebarView(
+                viewModel: viewModel,
+                showModelPicker: $showModelPicker,
+                showSettings: $showSettings
+            )
         } detail: {
             ChatView(viewModel: viewModel, showModelPicker: $showModelPicker)
         }
@@ -50,12 +55,17 @@ struct ContentView: View {
         .sheet(isPresented: $showPermissionSheet) {
             PermissionApprovalSheet(viewModel: viewModel.permissionApproval)
         }
+        .sheet(isPresented: $showSettings) {
+            SettingsView(viewModel: viewModel)
+        }
         .onAppear {
             if
                 let savedURL = UserDefaults.standard.string(forKey: "serverURL"),
                 !savedURL.isEmpty
             {
                 viewModel.serverURL = savedURL
+            } else {
+                showSettings = true
             }
         }
         .onChange(of: viewModel.permissionApproval.pendingPermission != nil) { _, hasPermission in
@@ -67,6 +77,7 @@ struct ContentView: View {
 struct SidebarView: View {
     let viewModel: ChatViewModel
     @Binding var showModelPicker: Bool
+    @Binding var showSettings: Bool
     @State private var searchText = ""
 
     var body: some View {
@@ -94,6 +105,25 @@ struct SidebarView: View {
                         }
                         .buttonStyle(.link)
                         .font(.caption)
+                    }
+
+                    if !viewModel.isConnected {
+                        Button(
+                            action: { showSettings = true },
+                            label: {
+                                Label(
+                                    viewModel.serverURL.isEmpty
+                                        ? "Connect to Server"
+                                        : "Settings",
+                                    systemImage: "gearshape"
+                                )
+                            }
+                        )
+                    } else {
+                        Button(
+                            action: { showSettings = true },
+                            label: { Label("Settings", systemImage: "gearshape") }
+                        )
                     }
                 }
                 .padding(.vertical, DesignTokens.Spacing.xs)
