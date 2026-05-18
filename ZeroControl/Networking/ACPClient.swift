@@ -11,21 +11,38 @@ final class ACPClient: ACPClientProtocol {
     private var responseContinuations: [String: CheckedContinuation<Data, Error>] = [:]
 
     func pair(baseURL: String, code: String) async throws -> String {
-        let pairURL = URL(string: "\(baseURL)/pair")!
+        let cleanedURL = baseURL.hasSuffix("/") ? String(baseURL.dropLast()) : baseURL
+        guard let pairURL = URL(string: "\(cleanedURL)/pair") else {
+            throw ACPClientError.serverError("Invalid server URL")
+        }
         var request = URLRequest(url: pairURL)
         request.httpMethod = "POST"
         request.setValue(code, forHTTPHeaderField: "X-Pairing-Code")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
-            throw ACPClientError.serverError("Pairing failed: HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0)")
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw ACPClientError.serverError("Pairing: no HTTP response")
         }
-        guard
-            let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-            let token = json["token"] as? String else
-        {
-            throw ACPClientError.serverError("Pairing response missing token")
+        if httpResponse.statusCode == 200 {
+            guard
+                let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                let token = json["token"] as? String else
+            {
+                let body = String(data: data, encoding: .utf8) ?? "nil"
+                throw ACPClientError.serverError("Pairing response missing token: \(body)")
+            }
+            return token
         }
-        return token
+        let body = String(data: data, encoding: .utf8) ?? ""
+        if httpResponse.statusCode == 429 {
+            throw ACPClientError.serverError("Too many attempts. Wait a moment.")
+        }
+        if httpResponse.statusCode == 400 {
+            let json = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])
+            let msg = json?["error"] as? String ?? body
+            throw ACPClientError.serverError("Pairing failed: \(msg)")
+        }
+        throw ACPClientError.serverError("Pairing failed: HTTP \(httpResponse.statusCode) — \(body)")
     }
 
     func connect(to config: ACPConnectionConfig) async throws {
