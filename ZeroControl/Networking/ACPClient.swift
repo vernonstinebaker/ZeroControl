@@ -10,6 +10,24 @@ final class ACPClient: ACPClientProtocol {
     private var activeOnUpdate: ((SessionUpdate) -> Void)?
     private var responseContinuations: [String: CheckedContinuation<Data, Error>] = [:]
 
+    func pair(baseURL: String, code: String) async throws -> String {
+        let pairURL = URL(string: "\(baseURL)/pair")!
+        var request = URLRequest(url: pairURL)
+        request.httpMethod = "POST"
+        request.setValue(code, forHTTPHeaderField: "X-Pairing-Code")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
+            throw ACPClientError.serverError("Pairing failed: HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0)")
+        }
+        guard
+            let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let token = json["token"] as? String else
+        {
+            throw ACPClientError.serverError("Pairing response missing token")
+        }
+        return token
+    }
+
     func connect(to config: ACPConnectionConfig) async throws {
         self.config = config
         guard let wsURL = config.websocketURL else {

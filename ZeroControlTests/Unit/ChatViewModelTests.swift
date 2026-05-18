@@ -101,6 +101,10 @@ final class MockACPClient: ACPClientProtocol {
         connected = true
     }
 
+    func pair(baseURL: String, code: String) async throws -> String {
+        "mock-token-\(code)"
+    }
+
     func initialize() async throws -> InitializeResult {
         initializeResult
     }

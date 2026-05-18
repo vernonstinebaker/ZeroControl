@@ -15,7 +15,12 @@ struct ACPConnectionConfig: Codable {
         } else {
             components.scheme = "ws"
         }
-        components.path += "/acp"
+        components.path = components.path.hasSuffix("/") ? components.path + "acp" : components.path + "/acp"
+        if let token = authToken {
+            var queryItems = components.queryItems ?? []
+            queryItems.append(URLQueryItem(name: "token", value: token))
+            components.queryItems = queryItems
+        }
         return components.url
     }
 

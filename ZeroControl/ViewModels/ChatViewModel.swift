@@ -13,6 +13,7 @@ final class ChatViewModel {
 
     var serverURL: String = ""
     var authToken: String?
+    var pairingCode: String = ""
 
     private let client: any ACPClientProtocol
     private var currentStreamTask: Task<Void, Error>?
@@ -39,8 +40,35 @@ final class ChatViewModel {
         permissionApproval.configure(client: client)
     }
 
+    func pairAndConnect(code: String) async {
+        guard !code.isEmpty else {
+            connectionStatus = .error("Pairing code required")
+            return
+        }
+        connectionStatus = .connecting
+        do {
+            let token = try await client.pair(baseURL: serverURL, code: code)
+            authToken = token
+            UserDefaults.standard.set(token, forKey: "authToken_\(serverURL)")
+            let config = ACPConnectionConfig(url: serverURL, authToken: token)
+            try await client.connect(to: config)
+            let initResult = try await client.initialize()
+            meta = initResult.meta?.zeroclaw
+            modelPicker.loadFromMetadata(meta ?? ZeroClawMetaInfo(
+                defaultModel: nil, maxSessions: nil, sessionTimeoutSecs: nil
+            ))
+            isConnected = true
+            connectionStatus = .connected
+        } catch {
+            connectionStatus = .error(error.localizedDescription)
+        }
+    }
+
     func connect() async {
         connectionStatus = .connecting
+        if authToken == nil, let saved = UserDefaults.standard.string(forKey: "authToken_\(serverURL)") {
+            authToken = saved
+        }
         let config = ACPConnectionConfig(url: serverURL, authToken: authToken)
         guard config.isValid else {
             connectionStatus = .error("Invalid server URL")
