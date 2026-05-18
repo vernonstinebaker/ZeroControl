@@ -1,0 +1,84 @@
+name: ZeroControl
+options:
+  bundleIdPrefix: plus.agility
+  deploymentTarget:
+    iOS: "26.0"
+    macOS: "15.0"
+  xcodeVersion: "26.3"
+  generateEmptyDirectories: true
+  developmentLanguage: en
+  swiftVersion: "6.0"
+
+settings:
+  base:
+    SWIFT_STRICT_CONCURRENCY: complete
+    SWIFT_VERSION: "6.0"
+    DEVELOPMENT_TEAM: KM3W5N4WXF
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+
+targets:
+  ZeroControl:
+    type: application
+    platform: [iOS, macOS]
+    sources:
+      - path: ZeroControl
+    settings:
+      base:
+        INFOPLIST_FILE: ZeroControl/Resources/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: plus.agility.zerocontrol
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_ACCENT_COLOR_NAME: AccentColor
+    preBuildScripts:
+      - name: SwiftLint
+        script: |
+          if which swiftlint > /dev/null; then
+            swiftlint --strict
+          else
+            echo "warning: swiftlint not installed"
+          fi
+        basedOnDependencyAnalysis: false
+      - name: SwiftFormat Lint
+        script: |
+          if which swiftformat > /dev/null; then
+            swiftformat --lint .
+          else
+            echo "warning: swiftformat not installed"
+          fi
+        basedOnDependencyAnalysis: false
+    postBuildScripts:
+      - name: Periphery
+        script: |
+          if [ "${RUN_PERIPHERY:-0}" = "1" ] && which periphery > /dev/null; then
+            periphery scan
+          fi
+        basedOnDependencyAnalysis: false
+
+  ZeroControlTests:
+    type: bundle.unit-test
+    platform: [iOS, macOS]
+    sources:
+      - path: ZeroControlTests
+    dependencies:
+      - target: ZeroControl
+
+  ZeroControlUITests:
+    type: bundle.ui-testing
+    platform: [iOS, macOS]
+    sources:
+      - path: ZeroControlUITests
+    dependencies:
+      - target: ZeroControl
+
+schemes:
+  ZeroControl:
+    build:
+      targets:
+        ZeroControl: all
+        ZeroControlTests: [test]
+    test:
+      targets:
+        - ZeroControlTests
+      gatherCoverageData: true

@@ -1,0 +1,26 @@
+# Xcode
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+DerivedData/
+*.xcuserstate
+*.xcbkptlist
+
+# SPM
+.build/
+.swiftpm/
+Package.resolved
+
+# macOS
+.DS_Store
+
+# Build artifacts
+/tmp/
+
+# Local overrides
+*.local.xcconfig
+*.local.md
+AGENTS.local.md
+
+# Periphery
+.periphery_cache/

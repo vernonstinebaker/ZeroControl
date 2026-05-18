@@ -1,0 +1,21 @@
+# SwiftFormat configuration for ZeroControl
+
+--swiftversion 6.0
+--indent 4
+--maxwidth 120
+--wraparguments beforefirst
+--wrapparameters beforefirst
+--wrapcollections beforefirst
+--wrapconditions beforefirst
+--wraptypealiases beforefirst
+--elseposition same-line
+--guardelseposition same-line
+--semicolons never
+--self remove
+--voidtype void
+--allman false
+--stripunusedargs closure-only
+--importgrouping alpha
+--trailingclosures
+
+--exclude .git,.build,DerivedData
