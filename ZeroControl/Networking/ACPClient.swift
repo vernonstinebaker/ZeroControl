@@ -1,18 +1,14 @@
 import Foundation
 
-actor ACPClient: ACPClientProtocol {
+@MainActor
+final class ACPClient: ACPClientProtocol {
     private var task: URLSessionWebSocketTask?
     private var urlSession: URLSession?
     private var config: ACPConnectionConfig?
     private var nextId = 1
     private var connected = false
+    private var activeOnUpdate: ((SessionUpdate) -> Void)?
     private var responseContinuations: [String: CheckedContinuation<Data, Error>] = [:]
-    private var messageStream: AsyncThrowingStream<Data, Error>?
-    private var messageContinuation: AsyncThrowingStream<Data, Error>.Continuation?
-
-    nonisolated var isConnected: Bool {
-        get async { await connected }
-    }
 
     func connect(to config: ACPConnectionConfig) async throws {
         self.config = config
@@ -20,47 +16,41 @@ actor ACPClient: ACPClientProtocol {
             throw ACPClientError.invalidURL
         }
         let session = URLSession(configuration: .default)
-        self.urlSession = session
+        urlSession = session
         let wsTask = session.webSocketTask(with: wsURL)
-        self.task = wsTask
+        task = wsTask
         wsTask.resume()
         connected = true
         Task { await listenForMessages(wsTask) }
     }
 
     func initialize() async throws -> InitializeResult {
-        return try await sendRequest(method: "initialize", params: Optional<String>.none)
+        try await sendRequest(method: "initialize", params: String?.none)
     }
 
     func createSession(cwd: String?) async throws -> SessionNewResult {
-        return try await sendRequest(method: "session/new", params: SessionNewParams(cwd: cwd))
+        try await sendRequest(method: "session/new", params: SessionNewParams(cwd: cwd))
     }
 
-    func sendPrompt(sessionId: String, prompt: String) -> AsyncThrowingStream<SessionUpdate, Error> {
-        AsyncThrowingStream { continuation in
-            Task {
-                let streamId = "prompt-\(nextId)"
-                nextId += 1
+    func sendPrompt(
+        sessionId: String,
+        prompt: String,
+        onUpdate: @escaping (SessionUpdate) -> Void
+    ) async throws -> SessionPromptResult {
+        activeOnUpdate = onUpdate
+        nextId += 1
+        let requestId = nextId
+        let request = JSONRPCRequest(
+            id: .int(requestId),
+            method: "session/prompt",
+            params: SessionPromptParams(sessionId: sessionId, prompt: prompt)
+        )
+        let data = try JSONEncoder().encode(request)
+        try await task?.send(.data(data))
 
-                let (stream, msgCont) = makeMessageStream()
-                messageContinuation = msgCont
-
-                do {
-                    let request = JSONRPCRequest(
-                        id: .int(nextId),
-                        method: "session/prompt",
-                        params: SessionPromptParams(sessionId: sessionId, prompt: prompt)
-                    )
-                    let data = try JSONEncoder().encode(request)
-                    try await task?.send(.data(data))
-
-                    nextId += 1
-                    responseContinuations[streamId] = continuation as? CheckedContinuation<Data, Error>
-                } catch {
-                    continuation.finish(throwing: error)
-                }
-            }
-        }
+        let responseData = try await receiveResponse()
+        activeOnUpdate = nil
+        return try JSONDecoder().decode(SessionPromptResult.self, from: responseData)
     }
 
     func cancelPrompt(sessionId: String) async {
@@ -94,23 +84,18 @@ actor ACPClient: ACPClientProtocol {
         }
     }
 
-    nonisolated func disconnect() {
-        Task { await _disconnect() }
-    }
-
-    private func _disconnect() {
+    func disconnect() async {
         task?.cancel(with: .normalClosure, reason: nil)
         task = nil
         connected = false
-        messageContinuation?.finish()
-        messageContinuation = nil
+        activeOnUpdate = nil
     }
 
     // MARK: - Private
 
-    private func sendRequest<P: Codable & Sendable, R: Codable & Sendable>(
+    private func sendRequest<R: Codable & Sendable>(
         method: String,
-        params: P?
+        params: (some Codable & Sendable)?
     ) async throws -> R {
         let id = nextId
         nextId += 1
@@ -129,22 +114,15 @@ actor ACPClient: ACPClientProtocol {
         }
     }
 
-    private func makeMessageStream() -> (
-        AsyncThrowingStream<Data, Error>,
-        AsyncThrowingStream<Data, Error>.Continuation
-    ) {
-        AsyncThrowingStream.makeStream()
-    }
-
     private func listenForMessages(_ task: URLSessionWebSocketTask) {
         Task {
             do {
                 while connected {
                     let message = try await task.receive()
                     switch message {
-                    case .data(let data):
+                    case let .data(data):
                         handleMessage(data)
-                    case .string(let text):
+                    case let .string(text):
                         if let data = text.data(using: .utf8) {
                             handleMessage(data)
                         }
@@ -164,29 +142,28 @@ actor ACPClient: ACPClientProtocol {
         }
 
         if let method = dict["method"] as? String, method == "session/update" {
-            if let params = dict["params"] as? [String: Any],
-               let update = params["update"] as? [String: Any],
-               let updateData = try? JSONSerialization.data(withJSONObject: update) {
-                if let cont = messageContinuation {
-                    cont.yield(updateData)
-                }
+            if
+                let params = dict["params"] as? [String: Any],
+                let update = params["update"] as? [String: Any],
+                let updateData = try? JSONSerialization.data(withJSONObject: update),
+                let updateObj = try? JSONDecoder().decode(SessionUpdate.self, from: updateData)
+            {
+                activeOnUpdate?(updateObj)
             }
         } else if let result = dict["result"] {
-            for (key, cont) in responseContinuations {
-                if key.hasPrefix("resp-") {
-                    cont.resume(returning: data)
-                    responseContinuations.removeValue(forKey: key)
-                    break
-                }
+            for (key, cont) in responseContinuations where key.hasPrefix("resp-") {
+                cont.resume(returning: data)
+                responseContinuations.removeValue(forKey: key)
+                break
             }
-        } else if let error = dict["error"] as? [String: Any],
-                  let msg = error["message"] as? String {
-            for (key, cont) in responseContinuations {
-                if key.hasPrefix("resp-") {
-                    cont.resume(throwing: ACPClientError.serverError(msg))
-                    responseContinuations.removeValue(forKey: key)
-                    break
-                }
+        } else if
+            let error = dict["error"] as? [String: Any],
+            let msg = error["message"] as? String
+        {
+            for (key, cont) in responseContinuations where key.hasPrefix("resp-") {
+                cont.resume(throwing: ACPClientError.serverError(msg))
+                responseContinuations.removeValue(forKey: key)
+                break
             }
         }
     }
@@ -201,7 +178,7 @@ enum ACPClientError: Error, LocalizedError {
         switch self {
         case .invalidURL: "Invalid ACP server URL"
         case .notConnected: "Not connected to ACP server"
-        case .serverError(let msg): "Server error: \(msg)"
+        case let .serverError(msg): "Server error: \(msg)"
         }
     }
 }

@@ -6,16 +6,21 @@
 --wraparguments beforefirst
 --wrapparameters beforefirst
 --wrapcollections beforefirst
+--wrapreturntype preserve
 --wrapconditions beforefirst
 --wraptypealiases beforefirst
 --elseposition same-line
---guardelseposition same-line
+--guardelse same-line
 --semicolons never
+--ranges spaced
+--commas inline
 --self remove
---voidtype void
---allman false
---stripunusedargs closure-only
 --importgrouping alpha
---trailingclosures
-
---exclude .git,.build,DerivedData
+--stripunusedargs closure-only
+--voidtype void
+--trimwhitespace always
+--emptybraces no-space
+--allman false
+--ifdef indent
+--lineaftermarks true
+--exclude .git,.build,DerivedData,*.xcodeproj,*.xcworkspace

@@ -1,6 +1,7 @@
 import XCTest
 @testable import ZeroControl
 
+@MainActor
 final class ChatViewModelTests: XCTestCase {
     func testInitialState() {
         let client = MockACPClient()
@@ -36,10 +37,9 @@ final class ChatViewModelTests: XCTestCase {
         vm.sessionId = "test-session"
 
         await vm.send("Hello")
-        XCTAssertEqual(vm.messages.count, 2) // user + streaming assistant
+        XCTAssertEqual(vm.messages.count, 2)
         XCTAssertEqual(vm.messages.first?.role, .user)
         XCTAssertEqual(vm.messages.first?.content, "Hello")
-        XCTAssertTrue(vm.messages.last?.isStreaming == true)
     }
 
     func testClearMessages() async {
@@ -52,37 +52,33 @@ final class ChatViewModelTests: XCTestCase {
         XCTAssertTrue(vm.messages.isEmpty)
     }
 
-    func testDisconnect() {
+    func testDisconnect() async {
         let client = MockACPClient()
         let vm = ChatViewModel(client: client)
         vm.isConnected = true
         vm.connectionStatus = .connected
 
-        vm.disconnect()
+        await vm.disconnect()
         XCTAssertFalse(vm.isConnected)
         XCTAssertEqual(vm.connectionStatus, .disconnected)
     }
 
-    func testConnectionStateTransitions() {
+    func testConnectionStateTransitions() async {
         let client = MockACPClient()
         let vm = ChatViewModel(client: client)
         vm.serverURL = "http://localhost:42617"
 
-        Task { await vm.connect() }
-        let exp = expectation(description: "connected")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-            if vm.connectionStatus == .connected {
-                exp.fulfill()
-            }
-        }
-        wait(for: [exp], timeout: 2)
+        await vm.connect()
+        XCTAssertEqual(vm.connectionStatus, .connected)
+        XCTAssertTrue(vm.isConnected)
     }
 }
 
 // MARK: - Mock ACP Client
 
-final class MockACPClient: ACPClientProtocol, @unchecked Sendable {
-    var isConnected = false
+@MainActor
+final class MockACPClient: ACPClientProtocol {
+    var connected = false
     var shouldFailConnect = false
     var shouldFailSession = false
     var initializeResult = InitializeResult(
@@ -95,41 +91,43 @@ final class MockACPClient: ACPClientProtocol, @unchecked Sendable {
         ),
         agentInfo: AgentInfo(name: "test", title: "Test Agent", version: "0.7.5"),
         authMethods: [],
-        meta: ZeroClawMeta(zeroclaw: ZeroClawMetaInfo(defaultModel: "test-model", maxSessions: 10, sessionTimeoutSecs: 3600))
+        meta: ZeroClawMeta(zeroclaw: ZeroClawMetaInfo(
+            defaultModel: "test-model", maxSessions: 10, sessionTimeoutSecs: 3600
+        ))
     )
 
-    nonisolated func connect(to config: ACPConnectionConfig) async throws {
+    func connect(to config: ACPConnectionConfig) async throws {
         if shouldFailConnect { throw ACPClientError.serverError("mock failure") }
-        isConnected = true
+        connected = true
     }
 
-    nonisolated func initialize() async throws -> InitializeResult {
+    func initialize() async throws -> InitializeResult {
         initializeResult
     }
 
-    nonisolated func createSession(cwd: String?) async throws -> SessionNewResult {
+    func createSession(cwd: String?) async throws -> SessionNewResult {
         if shouldFailSession { throw ACPClientError.serverError("mock failure") }
         return SessionNewResult(sessionId: "mock-session", workspaceDir: cwd)
     }
 
-    nonisolated func sendPrompt(sessionId: String, prompt: String) -> AsyncThrowingStream<SessionUpdate, Error> {
-        AsyncThrowingStream { continuation in
-            continuation.yield(SessionUpdate(
-                sessionUpdate: "agent_message_chunk",
-                toolCallId: nil,
-                title: nil,
-                kind: nil,
-                status: nil,
-                rawInput: nil,
-                rawOutput: nil,
-                content: [ContentPart(type: "text", text: "Mock response", content: nil)]
-            ))
-            continuation.finish()
-        }
+    func sendPrompt(
+        sessionId: String,
+        prompt: String,
+        onUpdate: @escaping (SessionUpdate) -> Void
+    ) async throws -> SessionPromptResult {
+        onUpdate(SessionUpdate(
+            sessionUpdate: "agent_message_chunk",
+            toolCallId: nil, title: nil, kind: nil, status: nil,
+            rawInput: nil, rawOutput: nil,
+            content: [ContentPart(type: "text", text: "Mock response", content: nil)]
+        ))
+        return SessionPromptResult(sessionId: sessionId, stopReason: "end_turn", content: "Mock response")
     }
 
-    nonisolated func cancelPrompt(sessionId: String) async {}
-    nonisolated func stopSession(sessionId: String) async {}
-    nonisolated func respondToPermission(id: String, outcome: PermissionOutcome) async {}
-    nonisolated func disconnect() { isConnected = false }
+    func cancelPrompt(sessionId: String) async {}
+    func stopSession(sessionId: String) async {}
+    func respondToPermission(id: String, outcome: PermissionOutcome) async {}
+    func disconnect() async {
+        connected = false
+    }
 }

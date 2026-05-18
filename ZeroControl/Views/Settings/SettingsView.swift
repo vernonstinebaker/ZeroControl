@@ -11,10 +11,10 @@ struct SettingsView: View {
                 TextField("Server URL (e.g. http://orangepi:42617)", text: $urlText)
                     .textFieldStyle(.roundedBorder)
                     .autocorrectionDisabled()
-                    #if os(iOS)
+                #if os(iOS)
                     .textInputAutocapitalization(.never)
                     .keyboardType(.URL)
-                    #endif
+                #endif
 
                 SecureField("Auth Token (optional)", text: $tokenText)
                     .textFieldStyle(.roundedBorder)
@@ -30,7 +30,7 @@ struct SettingsView: View {
 
                     if viewModel.isConnected {
                         Button("Disconnect", role: .destructive) {
-                            viewModel.disconnect()
+                            Task { await viewModel.disconnect() }
                         }
                         .buttonStyle(.bordered)
                     }

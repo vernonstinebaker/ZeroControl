@@ -129,10 +129,10 @@ struct CopyButton: View {
     var body: some View {
         Button {
             #if os(macOS)
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(text, forType: .string)
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(text, forType: .string)
             #else
-            UIPasteboard.general.string = text
+                UIPasteboard.general.string = text
             #endif
             withAnimation {
                 copied = true
@@ -157,7 +157,7 @@ struct TypingIndicatorView: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            ForEach(0..<3) { i in
+            ForEach(0 ..< 3) { i in
                 Circle()
                     .fill(.secondary.opacity(phase == i ? 1 : 0.3))
                     .frame(width: 6, height: 6)

@@ -11,9 +11,9 @@ struct ZeroControlApp: App {
         .windowResizability(.contentSize)
 
         #if os(macOS)
-        Settings {
-            SettingsView(viewModel: chatVM)
-        }
+            Settings {
+                SettingsView(viewModel: chatVM)
+            }
         #endif
     }
 }
@@ -28,8 +28,10 @@ struct ContentView: View {
             ChatView(viewModel: viewModel)
         }
         .onAppear {
-            if let savedURL = UserDefaults.standard.string(forKey: "serverURL"),
-               !savedURL.isEmpty {
+            if
+                let savedURL = UserDefaults.standard.string(forKey: "serverURL"),
+                !savedURL.isEmpty
+            {
                 viewModel.serverURL = savedURL
             }
         }
@@ -60,21 +62,22 @@ struct SidebarView: View {
             }
 
             Section("Actions") {
-                Button(action: {
-                    Task { await viewModel.startSession() }
-                }) {
-                    Label("New Session", systemImage: "plus.bubble")
-                }
+                Button(
+                    action: { Task { await viewModel.startSession() } },
+                    label: { Label("New Session", systemImage: "plus.bubble") }
+                )
                 .disabled(!viewModel.isConnected)
 
-                Button(action: { viewModel.clearMessages() }) {
-                    Label("Clear Chat", systemImage: "trash")
-                }
+                Button(
+                    action: { viewModel.clearMessages() },
+                    label: { Label("Clear Chat", systemImage: "trash") }
+                )
                 .disabled(viewModel.messages.isEmpty)
 
-                Button(action: { viewModel.endSession() }) {
-                    Label("End Session", systemImage: "xmark.bubble")
-                }
+                Button(
+                    action: { viewModel.endSession() },
+                    label: { Label("End Session", systemImage: "xmark.bubble") }
+                )
                 .disabled(!viewModel.isConnected)
             }
         }

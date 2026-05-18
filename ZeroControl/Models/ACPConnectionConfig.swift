@@ -1,6 +1,6 @@
 import Foundation
 
-struct ACPConnectionConfig: Codable, Sendable {
+struct ACPConnectionConfig: Codable {
     var url: String
     var authToken: String?
 
@@ -15,7 +15,7 @@ struct ACPConnectionConfig: Codable, Sendable {
         } else {
             components.scheme = "ws"
         }
-        components.path = components.path + "/acp"
+        components.path += "/acp"
         return components.url
     }
 

@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - JSON-RPC 2.0 Envelope
 
-struct JSONRPCRequest<P: Codable & Sendable>: Codable, Sendable {
+struct JSONRPCRequest<P: Codable & Sendable>: Codable {
     let jsonrpc = "2.0"
     let id: RequestID
     let method: String
@@ -13,7 +13,7 @@ struct JSONRPCRequest<P: Codable & Sendable>: Codable, Sendable {
     }
 }
 
-struct JSONRPCNotification<P: Codable & Sendable>: Codable, Sendable {
+struct JSONRPCNotification<P: Codable & Sendable>: Codable {
     let jsonrpc = "2.0"
     let method: String
     let params: P?
@@ -23,7 +23,7 @@ struct JSONRPCNotification<P: Codable & Sendable>: Codable, Sendable {
     }
 }
 
-struct JSONRPCResponse<R: Codable & Sendable>: Codable, Sendable {
+struct JSONRPCResponse<R: Codable & Sendable>: Codable {
     let jsonrpc = "2.0"
     let id: RequestID
     let result: R?
@@ -33,34 +33,39 @@ struct JSONRPCResponse<R: Codable & Sendable>: Codable, Sendable {
     }
 }
 
-struct JSONRPCError: Codable, Sendable, Error, LocalizedError {
+struct JSONRPCError: Codable, Error, LocalizedError {
     let jsonrpc = "2.0"
     let id: RequestID?
     let error: ErrorDetail
 
-    struct ErrorDetail: Codable, Sendable {
+    struct ErrorDetail: Codable {
         let code: Int
         let message: String
         let data: String?
     }
 
-    var errorDescription: String? { error.message }
-    var failureReason: String? { error.data }
+    var errorDescription: String? {
+        error.message
+    }
+
+    var failureReason: String? {
+        error.data
+    }
 
     enum CodingKeys: String, CodingKey {
         case jsonrpc, id, error
     }
 }
 
-enum RequestID: Codable, Sendable, Equatable, Hashable {
+enum RequestID: Codable, Equatable, Hashable {
     case int(Int)
     case string(String)
 
     func encode(to encoder: Encoder) throws {
         var container = encoder.singleValueContainer()
         switch self {
-        case .int(let v): try container.encode(v)
-        case .string(let v): try container.encode(v)
+        case let .int(v): try container.encode(v)
+        case let .string(v): try container.encode(v)
         }
     }
 
@@ -69,14 +74,14 @@ enum RequestID: Codable, Sendable, Equatable, Hashable {
         if let intVal = try? container.decode(Int.self) {
             self = .int(intVal)
         } else {
-            self = .string(try container.decode(String.self))
+            self = try .string(container.decode(String.self))
         }
     }
 }
 
 // MARK: - ACP Protocol Messages
 
-struct InitializeResult: Codable, Sendable {
+struct InitializeResult: Codable {
     let protocolVersion: Int
     let agentCapabilities: AgentCapabilities
     let agentInfo: AgentInfo
@@ -89,77 +94,77 @@ struct InitializeResult: Codable, Sendable {
     }
 }
 
-struct AgentCapabilities: Codable, Sendable {
+struct AgentCapabilities: Codable {
     let loadSession: Bool?
     let promptCapabilities: PromptCapabilities?
     let mcpCapabilities: MCPCapabilities?
     let sessionCapabilities: SessionCapabilities?
 }
 
-struct PromptCapabilities: Codable, Sendable {
+struct PromptCapabilities: Codable {
     let image: Bool?
     let audio: Bool?
     let embeddedContext: Bool?
 }
 
-struct MCPCapabilities: Codable, Sendable {
+struct MCPCapabilities: Codable {
     let http: Bool?
     let sse: Bool?
 }
 
-struct SessionCapabilities: Codable, Sendable {}
+struct SessionCapabilities: Codable {}
 
-struct AgentInfo: Codable, Sendable {
+struct AgentInfo: Codable {
     let name: String
     let title: String
     let version: String
 }
 
-struct ZeroClawMeta: Codable, Sendable {
+struct ZeroClawMeta: Codable {
     let zeroclaw: ZeroClawMetaInfo
 }
 
-struct ZeroClawMetaInfo: Codable, Sendable {
+struct ZeroClawMetaInfo: Codable {
     let defaultModel: String?
     let maxSessions: Int?
     let sessionTimeoutSecs: Int?
 }
 
-struct SessionNewParams: Codable, Sendable {
+struct SessionNewParams: Codable {
     let cwd: String?
 }
 
-struct SessionNewResult: Codable, Sendable {
+struct SessionNewResult: Codable {
     let sessionId: String
     let workspaceDir: String?
 }
 
-struct SessionPromptParams: Codable, Sendable {
+struct SessionPromptParams: Codable {
     let sessionId: String
     let prompt: String
 }
 
-struct SessionPromptResult: Codable, Sendable {
+struct SessionPromptResult: Codable {
     let sessionId: String
     let stopReason: String
     let content: String?
 }
 
-struct SessionStopParams: Codable, Sendable {
+struct SessionStopParams: Codable {
     let sessionId: String
 }
 
-struct SessionStopResult: Codable, Sendable {
+struct SessionStopResult: Codable {
     let stopped: Bool
 }
 
-struct SessionCancelParams: Codable, Sendable {
+struct SessionCancelParams: Codable {
     let sessionId: String
 }
 
 // MARK: - Session Update Notification
 
-struct SessionUpdateNotification: Codable, Sendable {
+struct SessionUpdateNotification: Codable {
     let method = "session/update"
     let params: SessionUpdateParams
 
@@ -168,7 +173,7 @@ struct SessionUpdateNotification: Codable, Sendable {
     }
 }
 
-struct SessionUpdateParams: Codable, Sendable {
+struct SessionUpdateParams: Codable {
     let sessionId: String
     let update: SessionUpdate
 
@@ -177,7 +182,7 @@ struct SessionUpdateParams: Codable, Sendable {
     }
 }
 
-struct SessionUpdate: Codable, Sendable {
+struct SessionUpdate: Codable {
     let sessionUpdate: String
     let toolCallId: String?
     let title: String?
@@ -188,15 +193,25 @@ struct SessionUpdate: Codable, Sendable {
     let content: [ContentPart]?
 }
 
-struct ContentPart: Codable, Sendable {
+final class ContentPart: Codable, @unchecked Sendable {
     let type: String
     let text: String?
     let content: ContentPart?
+
+    init(type: String, text: String?, content: ContentPart? = nil) {
+        self.type = type
+        self.text = text
+        self.content = content
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case type, text, content
+    }
 }
 
 // MARK: - Permission Request
 
-struct PermissionRequest: Codable, Sendable {
+struct PermissionRequest: Codable {
     let method = "session/request_permission"
     let id: String
     let params: PermissionParams
@@ -206,51 +221,67 @@ struct PermissionRequest: Codable, Sendable {
     }
 }
 
-struct PermissionParams: Codable, Sendable {
+struct PermissionParams: Codable {
     let sessionId: String
     let options: [PermissionOption]
     let toolCall: SessionUpdate
 }
 
-struct PermissionOption: Codable, Sendable {
+struct PermissionOption: Codable {
     let optionId: String
     let name: String
     let kind: String
 }
 
-struct PermissionResponse: Codable, Sendable {
+struct PermissionResponse: Codable {
     let outcome: PermissionOutcome
 }
 
-struct PermissionOutcome: Codable, Sendable {
+struct PermissionOutcome: Codable {
     let outcome: String
     let optionId: String?
 }
 
 // MARK: - Helpers
 
-struct AnyCodable: Codable, Sendable {
+struct AnyCodable: Codable, @unchecked Sendable {
     let value: Any
 
-    init(_ value: Any) { self.value = value }
+    init(_ value: Any) {
+        self.value = value
+    }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
-        if let v = try? container.decode(Bool.self) { value = v }
-        else if let v = try? container.decode(Int.self) { value = v }
-        else if let v = try? container.decode(Double.self) { value = v }
-        else if let v = try? container.decode(String.self) { value = v }
-        else if let v = try? container.decode([String: AnyCodable].self) { value = v.mapValues { $0.value } }
-        else if let v = try? container.decode([AnyCodable].self) { value = v.map { $0.value } }
-        else { value = "" }
+        if let v = try? container.decode(Bool.self) {
+            value = v
+        } else if let v = try? container.decode(Int.self) {
+            value = v
+        } else if let v = try? container.decode(Double.self) {
+            value = v
+        } else if let v = try? container.decode(String.self) {
+            value = v
+        } else if let v = try? container.decode([String: AnyCodable].self) {
+            value = v.mapValues { $0.value }
+        } else if let v = try? container.decode([AnyCodable].self) {
+            value = v.map(\.value)
+        } else {
+            value = ""
+        }
     }
 
     func encode(to encoder: Encoder) throws {
         var container = encoder.singleValueContainer()
-        if let v = value as? Bool { try container.encode(v) }
-        else if let v = value as? Int { try container.encode(v) }
-        else if let v = value as? Double { try container.encode(v) }
-        else if let v = value as? String { try container.encode(v) }
-        else { try container.encode(String(describing: value)) }
+        if let v = value as? Bool {
+            try container.encode(v)
+        } else if let v = value as? Int {
+            try container.encode(v)
+        } else if let v = value as? Double {
+            try container.encode(v)
+        } else if let v = value as? String {
+            try container.encode(v)
+        } else {
+            try container.encode(String(describing: value))
+        }
     }
 }

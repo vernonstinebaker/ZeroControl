@@ -7,9 +7,9 @@ final class ChatViewModel {
     private(set) var messages: [ChatMessage] = []
     private(set) var isStreaming = false
     private(set) var errorMessage: String?
-    private(set) var sessionId: String?
-    private(set) var isConnected = false
-    private(set) var connectionStatus: ConnectionStatus = .disconnected
+    internal(set) var sessionId: String?
+    internal(set) var isConnected = false
+    internal(set) var connectionStatus: ConnectionStatus = .disconnected
 
     var serverURL: String = ""
     var authToken: String?
@@ -23,7 +23,7 @@ final class ChatViewModel {
         modelName ?? meta?.defaultModel ?? "unknown"
     }
 
-    enum ConnectionStatus: Sendable {
+    enum ConnectionStatus: Equatable {
         case disconnected
         case connecting
         case connected
@@ -79,11 +79,15 @@ final class ChatViewModel {
 
         currentStreamTask = Task {
             do {
-                let stream = client.sendPrompt(sessionId: sessionId, prompt: text)
-                for try await update in stream {
-                    guard !Task.isCancelled else { break }
-                    await applyUpdate(update, to: assistantID)
-                }
+                _ = try await client.sendPrompt(
+                    sessionId: sessionId,
+                    prompt: text,
+                    onUpdate: { [weak self] update in
+                        Task { @MainActor in
+                            await self?.applyUpdate(update, to: assistantID)
+                        }
+                    }
+                )
                 await finalizeMessage(assistantID)
             } catch {
                 if !Task.isCancelled {
@@ -107,11 +111,11 @@ final class ChatViewModel {
         if let sessionId {
             Task { await client.stopSession(sessionId: sessionId) }
         }
-        disconnect()
+        Task { await disconnect() }
     }
 
-    func disconnect() {
-        client.disconnect()
+    func disconnect() async {
+        await client.disconnect()
         isConnected = false
         connectionStatus = .disconnected
     }
@@ -152,8 +156,10 @@ final class ChatViewModel {
                 messages[idx].toolCalls?.append(call)
             }
         case "tool_call_update":
-            if let callId = update.toolCallId,
-               let idx = messages[idx].toolCalls?.firstIndex(where: { $0.id == callId }) {
+            if
+                let callId = update.toolCallId,
+                let idx = messages[idx].toolCalls?.firstIndex(where: { $0.id == callId })
+            {
                 messages[idx].toolCalls?[idx].result = update.rawOutput
                 messages[idx].toolCalls?[idx].status = update.status == "finished" ? .finished : .error
             }

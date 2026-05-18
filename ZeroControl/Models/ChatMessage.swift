@@ -1,11 +1,18 @@
 import Foundation
 
-enum ChatRole: String, Codable, Sendable {
+enum ChatRole: String, Codable {
     case user
     case assistant
 }
 
-struct ChatMessage: Identifiable, Equatable, Sendable {
+enum ToolCallStatus: String, Equatable {
+    case pending
+    case running
+    case finished
+    case error
+}
+
+struct ChatMessage: Identifiable, Equatable {
     let id: String
     let role: ChatRole
     var content: String
@@ -35,19 +42,12 @@ struct ChatMessage: Identifiable, Equatable, Sendable {
         self.timestamp = timestamp
     }
 
-    struct ToolCallData: Identifiable, Equatable, Sendable {
+    struct ToolCallData: Identifiable, Equatable {
         let id: String
         let name: String
         let arguments: String
         var result: String?
         var status: ToolCallStatus
-
-        enum ToolCallStatus: String, Sendable, Equatable {
-            case pending
-            case running
-            case finished
-            case error
-        }
     }
 }
 

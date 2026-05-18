@@ -24,9 +24,10 @@ struct ChatView: View {
                 }
             }
             ToolbarItem(placement: .automatic) {
-                Button(action: { viewModel.clearMessages() }) {
-                    Image(systemName: "trash")
-                }
+                Button(
+                    action: { viewModel.clearMessages() },
+                    label: { Image(systemName: "trash") }
+                )
                 .disabled(viewModel.messages.isEmpty)
             }
         }
@@ -104,7 +105,7 @@ struct ChatView: View {
                 TextField("Message...", text: $inputText, axis: .vertical)
                     .textFieldStyle(.plain)
                     .focused($isInputFocused)
-                    .lineLimit(1...5)
+                    .lineLimit(1 ... 5)
                     .padding(.horizontal, DesignTokens.Spacing.md)
                     .padding(.vertical, DesignTokens.Spacing.sm)
                     .background(
@@ -114,20 +115,27 @@ struct ChatView: View {
                     .onSubmit { send() }
 
                 if viewModel.isStreaming {
-                    Button(action: { viewModel.stop() }) {
-                        Image(systemName: "stop.circle.fill")
-                            .font(.title2)
-                            .foregroundStyle(.red)
-                    }
+                    Button(
+                        action: { viewModel.stop() },
+                        label: {
+                            Image(systemName: "stop.circle.fill")
+                                .font(.title2)
+                                .foregroundStyle(.red)
+                        }
+                    )
                     .buttonStyle(.plain)
                 } else {
-                    Button(action: send) {
-                        Image(systemName: "arrow.up.circle.fill")
-                            .font(.title2)
-                            .foregroundStyle(inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .tertiary : .blue)
-                    }
+                    let isEmpty = inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    Button(
+                        action: send,
+                        label: {
+                            Image(systemName: "arrow.up.circle.fill")
+                                .font(.title2)
+                                .foregroundStyle(isEmpty ? Color.secondary : Color.blue)
+                        }
+                    )
                     .buttonStyle(.plain)
-                    .disabled(inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(isEmpty)
                 }
             }
             .padding(DesignTokens.Spacing.md)
@@ -165,7 +173,7 @@ struct MessageBubble: View {
                         ToolCallChip(call: call)
                     }
                 }
-                if message.isStreaming && message.content.isEmpty && message.reasoningContent == nil {
+                if message.isStreaming, message.content.isEmpty, message.reasoningContent == nil {
                     TypingIndicatorView()
                 }
             }
@@ -195,7 +203,7 @@ struct MessageBubble: View {
             )
             .clipShape(BubbleShape(isUser: message.role == .user))
             .overlay(alignment: .bottomTrailing) {
-                if message.role == .assistant && !message.content.isEmpty && !message.isStreaming {
+                if message.role == .assistant, !message.content.isEmpty, !message.isStreaming {
                     CopyButton(text: message.content)
                         .padding(DesignTokens.Spacing.xs)
                 }
@@ -266,6 +274,7 @@ struct ToolCallChip: View {
         .onTapGesture { withAnimation { isExpanded.toggle() } }
     }
 
+    @ViewBuilder
     private var statusIcon: some View {
         switch call.status {
         case .pending:
