@@ -38,7 +38,7 @@ struct ChatView: View {
         switch viewModel.connectionStatus {
         case .connecting: .connecting
         case .connected: .connected
-        case .error: .error
+        case let .error(msg): .error(msg)
         case .disconnected: .disconnected
         }
     }

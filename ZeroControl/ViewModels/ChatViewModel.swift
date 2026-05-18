@@ -67,6 +67,7 @@ final class ChatViewModel {
             isConnected = true
             connectionStatus = .connected
         } catch {
+            errorMessage = error.localizedDescription
             connectionStatus = .error(error.localizedDescription)
         }
     }
@@ -91,6 +92,7 @@ final class ChatViewModel {
             isConnected = true
             connectionStatus = .connected
         } catch {
+            errorMessage = error.localizedDescription
             connectionStatus = .error(error.localizedDescription)
         }
     }

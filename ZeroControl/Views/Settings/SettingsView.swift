@@ -121,7 +121,9 @@ private struct ConnectionDetailView: View {
     let viewModel: ChatViewModel
     let server: ServerConnection
     @State private var pairCode: String = ""
+    @State private var directToken: String = ""
     @State private var isPairing = false
+    @State private var useDirectToken = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
@@ -138,34 +140,76 @@ private struct ConnectionDetailView: View {
             }
 
             if !viewModel.isConnected {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                    Text("Pairing Code")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text("Get from daemon: zeroclaw gateway get-paircode --new")
-                        .font(.caption2.monospaced())
-                        .foregroundStyle(.tertiary)
+                Picker("Auth Method", selection: $useDirectToken) {
+                    Text("Pairing Code").tag(false)
+                    Text("Bearer Token").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
 
-                    HStack {
-                        TextField("Code", text: $pairCode)
+                if useDirectToken {
+                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+                        Text("Bearer Token")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        TextField("zc_...", text: $directToken)
                             .textFieldStyle(.roundedBorder)
                             .font(.body.monospaced())
-                            .frame(width: 120)
 
-                        Button("Pair & Connect") {
-                            isPairing = true
+                        Button("Connect with Token") {
+                            viewModel.serverURL = server.url
+                            viewModel.authToken = directToken
+                            let updated = ServerConnection(
+                                id: server.id, name: server.name,
+                                url: server.url, authToken: directToken
+                            )
+                            viewModel.serverManager.update(updated)
                             Task {
-                                await viewModel.pairAndConnect(code: pairCode)
-                                isPairing = false
+                                await viewModel.connect()
                             }
                         }
                         .buttonStyle(.borderedProminent)
                         .controlSize(.small)
-                        .disabled(pairCode.isEmpty || isPairing)
+                        .disabled(directToken.isEmpty)
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+                        Text("Pairing Code")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Text("Run: docker exec zeroclaw zeroclaw gateway get-paircode --new")
+                            .font(.caption2.monospaced())
+                            .foregroundStyle(.tertiary)
 
-                        if isPairing {
-                            ProgressView()
-                                .scaleEffect(0.7)
+                        HStack {
+                            TextField("6-digit code", text: $pairCode)
+                                .textFieldStyle(.roundedBorder)
+                                .font(.body.monospaced())
+                                .frame(width: 120)
+
+                            Button("Pair & Connect") {
+                                isPairing = true
+                                viewModel.serverURL = server.url
+                                Task {
+                                    await viewModel.pairAndConnect(code: pairCode)
+                                    isPairing = false
+                                    if viewModel.isConnected, let token = viewModel.authToken {
+                                        let updated = ServerConnection(
+                                            id: server.id, name: server.name,
+                                            url: server.url, authToken: token
+                                        )
+                                        viewModel.serverManager.update(updated)
+                                    }
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.small)
+                            .disabled(pairCode.isEmpty || isPairing)
+
+                            if isPairing {
+                                ProgressView()
+                                    .scaleEffect(0.7)
+                            }
                         }
                     }
                 }
@@ -188,7 +232,7 @@ private struct ConnectionDetailView: View {
         switch viewModel.connectionStatus {
         case .connecting: .connecting
         case .connected: .connected
-        case .error: .error
+        case let .error(msg): .error(msg)
         case .disconnected: .disconnected
         }
     }

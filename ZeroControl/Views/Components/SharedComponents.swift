@@ -53,8 +53,9 @@ struct GlassCard<Content: View>: View {
 // MARK: - StatusBadge
 
 struct StatusBadge: View {
-    enum Status {
-        case connected, disconnected, connecting, error
+    enum Status: Equatable {
+        case connected, disconnected, connecting
+        case error(String)
 
         var color: Color {
             switch self {
@@ -70,8 +71,13 @@ struct StatusBadge: View {
             case .connected: "Connected"
             case .disconnected: "Disconnected"
             case .connecting: "Connecting..."
-            case .error: "Error"
+            case let .error(msg): "Error: \(msg)"
             }
+        }
+
+        var isConnected: Bool {
+            if case .connected = self { return true }
+            return false
         }
     }
 
@@ -86,11 +92,12 @@ struct StatusBadge: View {
                     Circle()
                         .fill(status.color.opacity(0.3))
                         .frame(width: 12, height: 12)
-                        .opacity(status == .connected ? 1 : 0)
+                        .opacity(status.isConnected ? 1 : 0)
                 )
             Text(status.label)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .lineLimit(2)
         }
     }
 }
