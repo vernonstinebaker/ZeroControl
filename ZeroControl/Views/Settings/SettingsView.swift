@@ -2,75 +2,229 @@ import SwiftUI
 
 struct SettingsView: View {
     let viewModel: ChatViewModel
-    @State private var urlText: String = ""
-    @State private var pairCode: String = ""
-    @State private var isPairing = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        Form {
-            Section("Server Connection") {
-                TextField("Server URL (e.g. http://localhost:42617)", text: $urlText)
-                    .textFieldStyle(.roundedBorder)
-                    .autocorrectionDisabled()
-                #if os(iOS)
-                    .textInputAutocapitalization(.never)
-                    .keyboardType(.URL)
-                #endif
-            }
+        VStack(spacing: 0) {
+            List {
+                Section {
+                    ForEach(viewModel.serverManager.servers) { server in
+                        ServerRow(
+                            server: server,
+                            isActive: viewModel.serverManager.activeServerID == server.id,
+                            isConnected: viewModel.isConnected,
+                            onSelect: { selectServer(server) },
+                            onDelete: { viewModel.serverManager.remove(server) }
+                        )
+                    }
+                    .onDelete { idx in
+                        for i in idx {
+                            let server = viewModel.serverManager.servers[i]
+                            viewModel.serverManager.remove(server)
+                        }
+                    }
+                } header: {
+                    HStack {
+                        Text("Servers")
+                        Spacer()
+                        Button(
+                            action: { showAddSheet = true },
+                            label: { Image(systemName: "plus") }
+                        )
+                        .buttonStyle(.borderless)
+                    }
+                }
 
-            Section("Pairing") {
-                Text("Get a code from the daemon:")
+                if !viewModel.serverManager.servers.isEmpty, let active = viewModel.serverManager.activeServer {
+                    Section("Current Connection") {
+                        ConnectionDetailView(
+                            viewModel: viewModel,
+                            server: active
+                        )
+                    }
+                }
+            }
+            .listStyle(.inset)
+
+            Divider()
+
+            HStack {
+                Button("Done") { dismiss() }
+                    .keyboardShortcut(.return)
+                Spacer()
+            }
+            .padding(.horizontal, DesignTokens.Spacing.lg)
+            .padding(.vertical, DesignTokens.Spacing.md)
+        }
+        .frame(minWidth: 480, minHeight: 400)
+        .sheet(isPresented: $showAddSheet) {
+            AddServerSheet(viewModel: viewModel)
+        }
+    }
+
+    @State private var showAddSheet = false
+
+    private func selectServer(_ server: ServerConnection) {
+        viewModel.serverManager.selectServer(server.id)
+        viewModel.serverURL = server.url
+        viewModel.authToken = server.authToken
+        if viewModel.isConnected {
+            Task { await viewModel.disconnect() }
+        }
+    }
+}
+
+private struct ServerRow: View {
+    let server: ServerConnection
+    let isActive: Bool
+    let isConnected: Bool
+    let onSelect: () -> Void
+    let onDelete: () -> Void
+
+    var body: some View {
+        HStack(spacing: DesignTokens.Spacing.sm) {
+            Image(systemName: "network")
+                .foregroundStyle(isActive ? .blue : .secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(server.displayName)
+                    .font(.body)
+                    .fontWeight(isActive ? .semibold : .regular)
+                Text(server.url)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                Text("zeroclaw gateway get-paircode --new")
-                    .font(.caption.monospaced())
-                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer()
+            if isActive, isConnected {
+                Circle()
+                    .fill(.green)
+                    .frame(width: 8, height: 8)
+            } else if isActive {
+                Circle()
+                    .fill(.orange)
+                    .frame(width: 8, height: 8)
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { onSelect() }
+        .contextMenu {
+            if !isActive {
+                Button("Select", action: onSelect)
+            }
+            Divider()
+            Button("Delete", role: .destructive, action: onDelete)
+        }
+    }
+}
 
-                TextField("Pairing Code", text: $pairCode)
-                    .textFieldStyle(.roundedBorder)
-                    .font(.body.monospaced())
+private struct ConnectionDetailView: View {
+    let viewModel: ChatViewModel
+    let server: ServerConnection
+    @State private var pairCode: String = ""
+    @State private var isPairing = false
 
-                HStack {
-                    Button("Pair & Connect") {
-                        viewModel.serverURL = urlText
-                        UserDefaults.standard.set(urlText, forKey: "serverURL")
-                        isPairing = true
-                        Task {
-                            await viewModel.pairAndConnect(code: pairCode)
-                            isPairing = false
-                            if viewModel.isConnected {
-                                dismiss()
+    var body: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+            HStack {
+                StatusBadge(status: connectionBadge)
+                Spacer()
+                if viewModel.isConnected {
+                    Button("Disconnect", role: .destructive) {
+                        Task { await viewModel.disconnect() }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+            }
+
+            if !viewModel.isConnected {
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+                    Text("Pairing Code")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text("Get from daemon: zeroclaw gateway get-paircode --new")
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(.tertiary)
+
+                    HStack {
+                        TextField("Code", text: $pairCode)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.body.monospaced())
+                            .frame(width: 120)
+
+                        Button("Pair & Connect") {
+                            isPairing = true
+                            Task {
+                                await viewModel.pairAndConnect(code: pairCode)
+                                isPairing = false
                             }
                         }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(pairCode.isEmpty || isPairing || urlText.isEmpty)
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                        .disabled(pairCode.isEmpty || isPairing)
 
-                    if viewModel.isConnected {
-                        Button("Disconnect", role: .destructive) {
-                            Task { await viewModel.disconnect() }
+                        if isPairing {
+                            ProgressView()
+                                .scaleEffect(0.7)
                         }
-                        .buttonStyle(.bordered)
-                    }
-
-                    if isPairing {
-                        ProgressView()
-                            .scaleEffect(0.8)
                     }
                 }
             }
 
-            Section("About") {
-                LabeledContent("Version", value: "0.1.0")
-                LabeledContent("Protocol", value: "ACP v1 (WebSocket)")
-                LabeledContent("Target", value: "ZeroClaw daemon /acp")
+            if let error = viewModel.errorMessage {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+
+            if viewModel.isConnected {
+                LabeledContent("Model", value: viewModel.displayModel)
+                    .font(.caption)
             }
         }
-        .formStyle(.grouped)
-        .frame(minWidth: 400, minHeight: 300)
-        .onAppear {
-            urlText = viewModel.serverURL.isEmpty ? "http://localhost:42617" : viewModel.serverURL
+    }
+
+    private var connectionBadge: StatusBadge.Status {
+        switch viewModel.connectionStatus {
+        case .connecting: .connecting
+        case .connected: .connected
+        case .error: .error
+        case .disconnected: .disconnected
         }
+    }
+}
+
+private struct AddServerSheet: View {
+    let viewModel: ChatViewModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var url = "http://localhost:42617"
+
+    var body: some View {
+        VStack(spacing: DesignTokens.Spacing.lg) {
+            Text("Add Server")
+                .font(.title2)
+                .padding(.top)
+
+            TextField("Display Name (optional)", text: $name)
+                .textFieldStyle(.roundedBorder)
+            TextField("URL (e.g. http://localhost:42617)", text: $url)
+                .textFieldStyle(.roundedBorder)
+
+            HStack {
+                Button("Cancel") { dismiss() }
+                    .buttonStyle(.bordered)
+                Button("Add") {
+                    let server = ServerConnection(name: name, url: url)
+                    viewModel.serverManager.add(server)
+                    viewModel.serverURL = url
+                    dismiss()
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(url.isEmpty)
+            }
+        }
+        .padding()
+        .frame(width: 360)
     }
 }

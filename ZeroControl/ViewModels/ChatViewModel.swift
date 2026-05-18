@@ -19,6 +19,7 @@ final class ChatViewModel {
     private var currentStreamTask: Task<Void, Error>?
     private var meta: ZeroClawMetaInfo?
 
+    let serverManager: ServerManager
     let conversationStore: ConversationStore
     let modelPicker: ModelPickerViewModel
     let permissionApproval: PermissionApprovalViewModel
@@ -34,10 +35,16 @@ final class ChatViewModel {
 
     init(client: some ACPClientProtocol) {
         self.client = client
+        serverManager = ServerManager()
         conversationStore = ConversationStore()
         modelPicker = ModelPickerViewModel()
         permissionApproval = PermissionApprovalViewModel()
         permissionApproval.configure(client: client)
+
+        if let firstServer = serverManager.activeServer {
+            serverURL = firstServer.url
+            authToken = firstServer.authToken
+        }
     }
 
     func pairAndConnect(code: String) async {
