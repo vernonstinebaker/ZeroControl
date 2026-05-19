@@ -126,6 +126,13 @@ final class ManagementClient {
         return try await patchDecode("/api/cron/settings", body: data)
     }
 
+    // MARK: - Channels
+
+    func listChannels() async throws -> [ChannelInfo] {
+        let resp: ChannelListResponse = try await get("/api/channels")
+        return resp.channels
+    }
+
     // MARK: - Config (reload)
 
     func checkReloadStatus() async throws -> Bool {

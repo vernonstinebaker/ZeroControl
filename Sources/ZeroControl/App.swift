@@ -314,6 +314,12 @@ struct ServerDetailView: View {
                             )) {
                                 Label("Cron Jobs", systemImage: "clock.arrow.2.circlepath")
                             }
+                            NavigationLink(destination: ChannelStatusListView(
+                                server: server,
+                                authToken: token
+                            )) {
+                                Label("Channels", systemImage: "antenna.radiowaves.left.and.right")
+                            }
                             .buttonStyle(.bordered)
                         }
                     }

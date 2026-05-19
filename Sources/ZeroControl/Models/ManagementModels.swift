@@ -222,6 +222,31 @@ struct CronSettingsResponse: Codable {
     }
 }
 
+// MARK: - Channel Models
+
+struct ChannelInfo: Codable, Identifiable {
+    let name: String
+    let type: String
+    let alias: String?
+    let owningAgent: String?
+    let enabled: Bool?
+    let status: String?
+    let health: String?
+    let messageCount: Int?
+
+    var id: String { name }
+
+    enum CodingKeys: String, CodingKey {
+        case name, type, alias, enabled, status, health
+        case owningAgent = "owning_agent"
+        case messageCount = "message_count"
+    }
+}
+
+struct ChannelListResponse: Codable {
+    let channels: [ChannelInfo]
+}
+
 // MARK: - Cron Job Request Bodies
 
 struct CronJobCreateBody: Codable {

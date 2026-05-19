@@ -120,6 +120,18 @@ final class ManagementClientTests: XCTestCase {
         XCTAssertEqual(dict["value"] as? [String], ["git", "npm"])
     }
 
+    func testListChannels() async throws {
+        MockURLProtocol.responseData = """
+        {"channels":[{"name":"discord.main","type":"discord","alias":"main","owning_agent":"default","enabled":true,"status":"active","health":"healthy","message_count":0}]}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+
+        let channels = try await client.listChannels()
+        XCTAssertEqual(channels.count, 1)
+        XCTAssertEqual(channels.first?.type, "discord")
+        XCTAssertEqual(channels.first?.owningAgent, "default")
+    }
+
     func testCheckReloadStatus() async throws {
         MockURLProtocol.responseData = """
         {"pending_reload":true}
