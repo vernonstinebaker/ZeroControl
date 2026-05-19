@@ -25,10 +25,34 @@ enum AppAppearance: String, CaseIterable, Codable {
 @MainActor
 @Observable
 final class AppearanceManager {
+    private var needsApply = false
+
     var appearance: AppAppearance = .system {
-        didSet { apply()
-            save()
+        didSet { needsApply = true; save() }
+    }
+
+    init() {
+        if let raw = UserDefaults.standard.string(forKey: "appAppearance"),
+           let mode = AppAppearance(rawValue: raw)
+        {
+            appearance = mode
         }
+    }
+
+    func apply() {
+        #if os(macOS)
+        guard needsApply else { return }
+        needsApply = false
+        switch appearance {
+        case .system:
+            NSApp.appearance = nil
+        case .light:
+            NSApp.appearance = NSAppearance(named: .aqua)
+        case .dark:
+            NSApp.appearance = NSAppearance(named: .darkAqua)
+        }
+        #endif
+    }
     }
 
     init() {

@@ -7,18 +7,19 @@ struct ZeroControlApp: App {
     var body: some Scene {
         WindowGroup {
             RootView(viewModel: chatVM)
+                .onAppear {
+                    chatVM.appearanceManager.apply()
+                    if let url = UserDefaults.standard.string(forKey: "serverURL"), !url.isEmpty {
+                        chatVM.serverURL = url
+                    }
+                }
         }
         Settings {
             SidebarSettingsView(viewModel: chatVM)
         }
     }
 
-    init() {
-        if let url = UserDefaults.standard.string(forKey: "serverURL"), !url.isEmpty {
-            chatVM.serverURL = url
-        }
-        chatVM.appearanceManager.apply()
-    }
+    init() {}
 }
 
 // MARK: - Root
