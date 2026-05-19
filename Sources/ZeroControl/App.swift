@@ -8,37 +8,29 @@ struct ZeroControlApp: App {
         WindowGroup {
             RootView(viewModel: chatVM)
         }
+        Settings {
+            SidebarSettingsView(viewModel: chatVM)
+        }
     }
 
     init() {
-        if
-            let savedURL = UserDefaults.standard.string(forKey: "serverURL"),
-            !savedURL.isEmpty
-        {
-            chatVM.serverURL = savedURL
+        if let url = UserDefaults.standard.string(forKey: "serverURL"), !url.isEmpty {
+            chatVM.serverURL = url
         }
+        chatVM.appearanceManager.apply()
     }
 }
 
+// MARK: - Root + Tabs
+
 struct RootView: View {
     let viewModel: ChatViewModel
-    @State private var selectedTab: AppTab = .chat
+    @State private var selectedTab = AppTab.dashboard
 
     enum AppTab: String, CaseIterable {
-        case dashboard
-        case chat
-        case sessions
-        case mcp
-        case settings
-
+        case dashboard, chat, sessions, mcp, settings
         var label: String {
-            switch self {
-            case .dashboard: "Dashboard"
-            case .chat: "Chat"
-            case .sessions: "Sessions"
-            case .mcp: "MCP"
-            case .settings: "Settings"
-            }
+            rawValue.capitalized
         }
 
         var icon: String {
@@ -54,74 +46,85 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            Tab(AppTab.dashboard.label, systemImage: AppTab.dashboard.icon, value: AppTab.dashboard) {
-                DashboardTabView(viewModel: viewModel)
-            }
+            DashboardTab(viewModel: viewModel).tabItem {
+                Label("Dashboard", systemImage: "rectangle.grid.1x2")
+            }.tag(AppTab.dashboard)
 
-            Tab(AppTab.chat.label, systemImage: AppTab.chat.icon, value: AppTab.chat) {
-                ChatTabView(viewModel: viewModel)
-            }
+            ChatTab(viewModel: viewModel).tabItem {
+                Label("Chat", systemImage: "bubble.left.and.bubble.right")
+            }.tag(AppTab.chat)
 
-            Tab(AppTab.sessions.label, systemImage: AppTab.sessions.icon, value: AppTab.sessions) {
-                SessionsTabView(viewModel: viewModel)
-            }
+            SessionsTab(viewModel: viewModel).tabItem {
+                Label("Sessions", systemImage: "list.bullet.rectangle")
+            }.tag(AppTab.sessions)
 
-            Tab(AppTab.mcp.label, systemImage: AppTab.mcp.icon, value: AppTab.mcp) {
-                MCPTabView(viewModel: viewModel)
-            }
+            MCPTab(viewModel: viewModel).tabItem {
+                Label("MCP", systemImage: "hammer")
+            }.tag(AppTab.mcp)
 
-            Tab(AppTab.settings.label, systemImage: AppTab.settings.icon, value: AppTab.settings) {
-                SettingsTabView(viewModel: viewModel)
-            }
+            SettingsPane(viewModel: viewModel).tabItem {
+                Label("Settings", systemImage: "gearshape")
+            }.tag(AppTab.settings)
         }
     }
 }
 
-// MARK: - Tab Views
+// MARK: - Dashboard
 
-struct DashboardTabView: View {
+struct DashboardTab: View {
     let viewModel: ChatViewModel
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-                Text("Dashboard").font(.title2).fontWeight(.semibold).padding(.top)
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: DesignTokens.Spacing.md) {
-                    DashboardStatCard(
+            VStack(alignment: .leading, spacing: 16) {
+                SettingsHeader(title: "Dashboard", icon: "rectangle.grid.1x2")
+
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                    StatTile(
                         title: "Servers",
                         value: "\(viewModel.serverManager.servers.count)",
                         icon: "network",
                         color: .blue,
-                        subtitle: viewModel.serverManager.activeServer?.displayName ?? "None"
+                        detail: viewModel.serverManager.activeServer?.displayName ?? "—"
                     )
-                    DashboardStatCard(
+                    StatTile(
                         title: "Status",
                         value: viewModel.isConnected ? "Connected" : "Offline",
-                        icon: viewModel.isConnected ? "checkmark.circle" : "xmark.circle",
+                        icon: viewModel.isConnected ? "checkmark.circle.fill" : "xmark.circle",
                         color: viewModel.isConnected ? .green : .red,
-                        subtitle: viewModel.displayModel
+                        detail: viewModel.displayModel
                     )
-                    DashboardStatCard(
+                    StatTile(
                         title: "Sessions",
                         value: viewModel.sessionId != nil ? "Active" : "0",
                         icon: "bubble.left.and.bubble.right",
                         color: .orange,
-                        subtitle: "\(viewModel.conversationStore.conversations.count) conversations"
+                        detail: "\(viewModel.conversationStore.conversations.count) saved"
                     )
-                    DashboardStatCard(
+                    StatTile(
                         title: "MCP",
-                        value: "\(viewModel.mcpManager.servers.count)",
+                        value: "\(0)",
                         icon: "hammer",
                         color: .purple,
-                        subtitle: "\(viewModel.mcpManager.tools.count) tools"
+                        detail: "\(0) tools"
                     )
                 }
+
                 if let active = viewModel.serverManager.activeServer {
                     GlassSurface {
-                        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+                        VStack(alignment: .leading, spacing: 8) {
                             Label("Active Server", systemImage: "network").font(.headline)
-                            LabeledContent("Name", value: active.displayName)
+                            LabeledContent("Name", value: active.displayName).font(.callout)
                             LabeledContent("URL", value: active.url).font(.caption.monospaced())
+                                .foregroundStyle(.secondary)
+                            HStack(spacing: 6) {
+                                Circle().fill(viewModel.isConnected ? Color.green : Color.red).frame(
+                                    width: 7,
+                                    height: 7
+                                )
+                                Text(viewModel.isConnected ? "Connected" : "Disconnected").font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }
@@ -130,177 +133,177 @@ struct DashboardTabView: View {
     }
 }
 
-struct ChatTabView: View {
+struct StatTile: View {
+    let title: String
+    let value: String
+    let icon: String
+    let color: Color
+    let detail: String
+    var body: some View {
+        GlassSurface {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack { Image(systemName: icon).foregroundStyle(color)
+                    Text(title).font(.caption).foregroundStyle(.secondary)
+                }
+                Text(value).font(.largeTitle).fontWeight(.bold)
+                Text(detail).font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
+            }
+        }
+    }
+}
+
+// MARK: - Chat Tab
+
+struct ChatTab: View {
     let viewModel: ChatViewModel
     @State private var showModelPicker = false
     @State private var showPermissionSheet = false
-
     var body: some View {
         ChatView(viewModel: viewModel, showModelPicker: $showModelPicker)
             .sheet(isPresented: $showModelPicker) { ModelPickerView(viewModel: viewModel.modelPicker) }
             .sheet(isPresented: $showPermissionSheet) {
                 PermissionApprovalSheet(viewModel: viewModel.permissionApproval)
             }
-            .onChange(of: viewModel.permissionApproval.pendingPermission != nil) { _, has in showPermissionSheet = has }
+            .onChange(of: viewModel.permissionApproval.pendingPermission != nil) { _, h in showPermissionSheet = h }
     }
 }
 
-struct SessionsTabView: View {
-    let viewModel: ChatViewModel
+// MARK: - Sessions Tab
 
+struct SessionsTab: View {
+    let viewModel: ChatViewModel
     var body: some View {
-        List {
+        VStack(spacing: 0) {
+            SettingsHeader(title: "Sessions", icon: "list.bullet.rectangle").padding(.horizontal).padding(.top)
             if viewModel.conversationStore.conversations.isEmpty {
+                Spacer()
                 ContentUnavailableView(
                     "No Conversations",
                     systemImage: "bubble.left",
                     description: Text("Start chatting to save conversations")
                 )
-            }
-            ForEach(viewModel.conversationStore.conversations) { conversation in
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(conversation.title).font(.headline)
-                        Text(conversation.lastPreview).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                        Text(conversation.updatedAt, style: .relative).font(.caption2).foregroundStyle(.tertiary)
+                Spacer()
+            } else {
+                List {
+                    ForEach(viewModel.conversationStore.conversations) { c in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(c.title).font(.headline)
+                            Text(c.lastPreview).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                            Text(c.updatedAt, style: .relative).font(.caption2).foregroundStyle(.tertiary)
+                        }
+                        .contentShape(Rectangle())
+                        .onTapGesture { viewModel.restoreConversation(c) }
                     }
-                    Spacer()
-                }
-                .contentShape(Rectangle())
-                .onTapGesture { viewModel.restoreConversation(conversation) }
-            }
-            .onDelete { idx in
-                for i in idx {
-                    viewModel.deleteConversation(viewModel.conversationStore.conversations[i])
+                    .onDelete { i in
+                        for idx in i {
+                            viewModel.deleteConversation(viewModel.conversationStore.conversations[idx])
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-struct MCPTabView: View {
-    let viewModel: ChatViewModel
-    @State private var showAddSheet = false
+// MARK: - MCP Tab
 
+struct MCPTab: View {
+    let viewModel: ChatViewModel
     var body: some View {
-        List {
-            if viewModel.mcpManager.servers.isEmpty {
-                ContentUnavailableView(
-                    "No MCP Servers",
-                    systemImage: "hammer",
-                    description: Text("Add servers to give the agent tools")
+        VStack(spacing: 0) {
+            SettingsHeader(title: "Tools", icon: "hammer").padding(.horizontal).padding(.top)
+            Spacer()
+            ContentUnavailableView(
+                "Server-Side Tools",
+                systemImage: "hammer",
+                description: Text(
+                    "MCP servers, providers, and tools are configured on the ZeroClaw daemon, not in ZeroControl. Connect to an instance to see available tools in the Chat tab."
                 )
-            }
-            ForEach(viewModel.mcpManager.servers) { server in
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Image(systemName: server.transport == .http ? "globe" : "terminal").foregroundStyle(.orange)
-                        Text(server.label.isEmpty ? "MCP Server" : server.label).font(.headline)
-                    }
-                    Text(server.transport == .http ? server.url : server.command).font(.caption.monospaced())
-                        .foregroundStyle(.secondary).lineLimit(1)
-                }
-            }
-            .onDelete { idx in
-                for i in idx {
-                    viewModel.mcpManager.remove(viewModel.mcpManager.servers[i])
-                }
-            }
-        }
-        .toolbar {
-            Button(
-                action: { showAddSheet = true },
-                label: { Image(systemName: "plus") }
             )
-        }
-        .sheet(isPresented: $showAddSheet) {
-            MCPAddSheet(viewModel: viewModel, isPresented: $showAddSheet)
+            Spacer()
         }
     }
 }
 
-struct SettingsTabView: View {
-    let viewModel: ChatViewModel
+// MARK: - Settings Tab
 
+struct SettingsPane: View {
+    let viewModel: ChatViewModel
+    @State private var pairCode = ""
+    @State private var isPairing = false
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-                Text("Settings").font(.title2).fontWeight(.semibold).padding(.top)
+            VStack(alignment: .leading, spacing: 16) {
+                SettingsHeader(title: "Settings", icon: "gearshape")
 
                 GlassSurface {
-                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+                    VStack(alignment: .leading, spacing: 10) {
                         Text("Appearance").font(.headline)
                         AppearancePicker(manager: viewModel.appearanceManager)
                     }
                 }
 
                 GlassSurface {
-                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                        ForEach(viewModel.serverManager.servers) { server in
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Servers").font(.headline)
+                        ForEach(viewModel.serverManager.servers) { s in
                             HStack {
-                                VStack(alignment: .leading) {
-                                    Text(server.displayName).font(.headline)
-                                    Text(server.url).font(.caption.monospaced()).foregroundStyle(.secondary)
+                                VStack(alignment: .leading) { Text(s.displayName).font(.callout)
+                                    Text(s.url).font(.caption.monospaced()).foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                if viewModel.serverManager.activeServerID == server.id {
-                                    Circle().fill(.green).frame(width: 8, height: 8)
-                                }
+                                if viewModel.serverManager.activeServerID == s.id { ServiceDot(color: .green) }
                             }
+                            Divider()
                         }
-                        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                            if !viewModel.isConnected {
-                                HStack {
-                                    TextField("Pairing Code", text: $pairCode).textFieldStyle(.roundedBorder)
-                                        .frame(width: 120)
-                                    Button("Pair & Connect") {
-                                        isPairing = true
-                                        Task {
-                                            await viewModel.pairAndConnect(code: pairCode)
-                                            isPairing = false
-                                        }
+                        if !viewModel.isConnected {
+                            HStack {
+                                TextField("Pairing Code", text: $pairCode).textFieldStyle(.roundedBorder)
+                                    .frame(width: 120)
+                                Button("Pair & Connect") {
+                                    isPairing = true
+                                    Task { await viewModel.pairAndConnect(code: pairCode)
+                                        isPairing = false
                                     }
-                                    .buttonStyle(.borderedProminent)
-                                    .disabled(pairCode.isEmpty || isPairing)
-                                }
+                                }.buttonStyle(.borderedProminent).disabled(pairCode.isEmpty || isPairing)
                             }
-                            Button(
-                                action: { viewModel.serverManager.add(ServerConnection(
-                                    name: "",
-                                    url: "http://localhost:42617"
-                                )) },
-                                label: { Label("Add Server", systemImage: "plus") }
-                            ).buttonStyle(.bordered)
                         }
+                        Button(action: {
+                            viewModel.serverManager.add(ServerConnection(name: "", url: "http://localhost:42617"))
+                        }) { Label("Add Server", systemImage: "plus") }.buttonStyle(.bordered)
+                    }
+                }
+
+                GlassSurface {
+                    VStack(alignment: .leading, spacing: 8) {
+                        LabeledContent("Version", value: "0.2.0").font(.callout)
+                        LabeledContent("Protocol", value: "ACP v1 + JSON-RPC 2.0").font(.caption)
+                            .foregroundStyle(.secondary)
+                        LabeledContent("MCP", value: "HTTP + stdio").font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }.padding()
         }
     }
-
-    @State private var pairCode = ""
-    @State private var isPairing = false
 }
 
-private struct MCPAddSheet: View {
-    let viewModel: ChatViewModel
-    @Binding var isPresented: Bool
-    @State private var label = ""
-    @State private var url = ""
+// MARK: - Reusable (llmserverplus style)
 
+struct SettingsHeader: View {
+    let title: String
+    let icon: String
     var body: some View {
-        VStack(spacing: DesignTokens.Spacing.lg) {
-            Text("Add MCP Server").font(.title2).padding(.top)
-            TextField("Label", text: $label).textFieldStyle(.roundedBorder)
-            TextField("HTTP URL", text: $url).textFieldStyle(.roundedBorder)
-            HStack {
-                Button("Cancel") { isPresented = false }.buttonStyle(.bordered)
-                Button("Add") {
-                    viewModel.mcpManager.add(MCPServerConfig(label: label, transport: .http, url: url))
-                    isPresented = false
-                }
-                .buttonStyle(.borderedProminent).disabled(label.isEmpty || url.isEmpty)
-            }
-        }.padding().frame(width: 360)
+        HStack(spacing: 8) {
+            Image(systemName: icon).font(.title2).foregroundStyle(.blue)
+            Text(title).font(.title2).fontWeight(.semibold)
+            Spacer()
+        }
+    }
+}
+
+struct ServiceDot: View {
+    let color: Color
+    var body: some View {
+        Circle().fill(color).frame(width: 7, height: 7)
     }
 }

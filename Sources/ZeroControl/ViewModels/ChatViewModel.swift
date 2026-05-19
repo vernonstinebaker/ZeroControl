@@ -20,7 +20,6 @@ final class ChatViewModel {
     private var meta: ZeroClawMetaInfo?
 
     let appearanceManager: AppearanceManager
-    let mcpManager: MCPServerManager
     let serverManager: ServerManager
     let conversationStore: ConversationStore
     let modelPicker: ModelPickerViewModel
@@ -38,7 +37,6 @@ final class ChatViewModel {
     init(client: some ACPClientProtocol) {
         self.client = client
         appearanceManager = AppearanceManager()
-        mcpManager = MCPServerManager()
         serverManager = ServerManager()
         conversationStore = ConversationStore()
         modelPicker = ModelPickerViewModel()

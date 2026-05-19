@@ -34,12 +34,11 @@ struct DashboardView: View {
                         subtitle: "Conversations: \(viewModel.conversationStore.conversations.count)"
                     )
                     DashboardStatCard(
-                        title: "MCP Tools",
-                        value: "\(viewModel.mcpManager.servers.count)",
+                        title: "MCP Servers",
+                        value: "—",
                         icon: "hammer",
                         color: .purple,
-                        subtitle: viewModel.mcpManager.servers.isEmpty
-                            ? "No MCP servers" : "\(viewModel.mcpManager.tools.count) tools"
+                        subtitle: "Managed by ZeroClaw daemon"
                     )
                 }
 
@@ -195,17 +194,15 @@ struct MCPSettingsContent: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-                Text("MCP Servers")
-                    .font(.title2).fontWeight(.semibold).padding(.top)
-                Text("\(viewModel.mcpManager.servers.count) configured")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text("MCP Servers & Tools").font(.title2).fontWeight(.semibold).padding(.top)
                 ContentUnavailableView(
-                    "MCP Management",
+                    "Server-Managed",
                     systemImage: "hammer",
-                    description: Text("Add MCP servers to extend the agent with tools")
+                    description: Text(
+                        "MCP servers and tools are configured on the ZeroClaw daemon. Connect to an instance and use the Chat tab to interact with its tools."
+                    )
                 )
-            }
-            .padding()
+            }.padding()
         }
     }
 }
