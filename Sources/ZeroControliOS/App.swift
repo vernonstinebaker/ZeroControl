@@ -1,35 +1,13 @@
-import SwiftData
 import SwiftUI
 
 @main
-struct ZeroControlApp: App {
-    @State private var chatVM: ChatViewModel
-
-    init() {
-        let vm = ChatViewModel(client: ACPClient())
-        _chatVM = State(initialValue: vm)
-
-        let schema = Schema([ConversationRecord.self, MessageRecord.self])
-        let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
-        if let container = try? ModelContainer(for: schema, configurations: config) {
-            Task { @MainActor in
-                vm.conversationStore.configure(container: container)
-            }
-        }
-    }
+struct ZeroControliOSApp: App {
+    @State private var chatVM = ChatViewModel(client: ACPClient())
 
     var body: some Scene {
         WindowGroup {
             ContentView(viewModel: chatVM)
         }
-        .windowResizability(.contentSize)
-        .modelContainer(for: ConversationRecord.self)
-
-        #if os(macOS)
-            Settings {
-                SettingsView(viewModel: chatVM)
-            }
-        #endif
     }
 }
 
@@ -87,44 +65,28 @@ struct SidebarView: View {
                     StatusBadge(status: connectionBadge)
                     if !viewModel.serverURL.isEmpty {
                         Text(viewModel.serverURL)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
                     if viewModel.isConnected {
                         HStack {
-                            Text("Model:")
-                                .font(.caption2)
-                                .foregroundStyle(.tertiary)
-                            Text(viewModel.displayModel)
-                                .font(.caption2)
-                                .fontWeight(.medium)
+                            Text("Model:").font(.caption2).foregroundStyle(.tertiary)
+                            Text(viewModel.displayModel).font(.caption2).fontWeight(.medium)
                         }
-                        Button("Change Model") {
-                            showModelPicker = true
+                        Button("Change Model") { showModelPicker = true }
+                            .buttonStyle(.borderless).font(.caption)
+                        #if os(macOS)
+                            .buttonStyle(.link)
+                        #endif
+                    }
+                    Button(
+                        action: { showSettings = true },
+                        label: {
+                            Label(
+                                viewModel.serverURL.isEmpty ? "Connect to Server" : "Settings",
+                                systemImage: "gearshape"
+                            )
                         }
-                        .buttonStyle(.link)
-                        .font(.caption)
-                    }
-
-                    if !viewModel.isConnected {
-                        Button(
-                            action: { showSettings = true },
-                            label: {
-                                Label(
-                                    viewModel.serverURL.isEmpty
-                                        ? "Connect to Server"
-                                        : "Settings",
-                                    systemImage: "gearshape"
-                                )
-                            }
-                        )
-                    } else {
-                        Button(
-                            action: { showSettings = true },
-                            label: { Label("Settings", systemImage: "gearshape") }
-                        )
-                    }
+                    )
                 }
                 .padding(.vertical, DesignTokens.Spacing.xs)
             }
@@ -135,13 +97,11 @@ struct SidebarView: View {
                     label: { Label("New Session", systemImage: "plus.bubble") }
                 )
                 .disabled(!viewModel.isConnected)
-
                 Button(
                     action: { viewModel.clearMessages() },
                     label: { Label("Clear Chat", systemImage: "trash") }
                 )
                 .disabled(viewModel.messages.isEmpty)
-
                 Button(
                     action: { viewModel.endSession() },
                     label: { Label("End Session", systemImage: "xmark.bubble") }
@@ -151,9 +111,7 @@ struct SidebarView: View {
 
             Section("Conversations") {
                 if viewModel.conversationStore.conversations.isEmpty {
-                    Text("No saved conversations")
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
+                    Text("No saved conversations").font(.caption).foregroundStyle(.tertiary)
                 }
                 ForEach(filteredConversations) { conversation in
                     ConversationRow(
@@ -197,25 +155,15 @@ struct ConversationRow: View {
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(conversation.title)
-                    .font(.body)
-                    .fontWeight(isActive ? .semibold : .regular)
-                    .lineLimit(1)
+                Text(conversation.title).font(.body).fontWeight(isActive ? .semibold : .regular).lineLimit(1)
                 if !conversation.lastPreview.isEmpty {
-                    Text(conversation.lastPreview)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                    Text(conversation.lastPreview).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
-                Text(conversation.updatedAt, style: .relative)
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                Text(conversation.updatedAt, style: .relative).font(.caption2).foregroundStyle(.tertiary)
             }
             Spacer()
             if isActive {
-                Circle()
-                    .fill(.blue)
-                    .frame(width: 6, height: 6)
+                Circle().fill(.blue).frame(width: 6, height: 6)
             }
         }
         .contentShape(Rectangle())

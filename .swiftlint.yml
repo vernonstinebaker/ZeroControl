@@ -1,9 +1,8 @@
 # SwiftLint configuration for ZeroControl
 
 included:
-  - ZeroControl
-  - ZeroControlTests
-  - ZeroControlUITests
+  - Sources
+  - Tests
 
 excluded:
   - .git

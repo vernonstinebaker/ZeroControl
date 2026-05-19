@@ -1,5 +1,5 @@
 import XCTest
-@testable import ZeroControl
+@testable import ZeroControlUI
 
 @MainActor
 final class ChatViewModelTests: XCTestCase {
