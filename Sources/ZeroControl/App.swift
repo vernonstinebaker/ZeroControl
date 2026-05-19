@@ -48,30 +48,47 @@ struct RootView: View {
     }
 
     var body: some View {
-        TabView(selection: $selectedTab) {
-            ForEach(AppTab.allCases, id: \.rawValue) { tab in
-                NavigationStack {
-                    tabContent(for: tab)
-                        .navigationTitle(tab.label)
-                    #if os(iOS)
-                        .navigationBarTitleDisplayMode(.inline)
-                    #endif
+        #if os(macOS)
+            NavigationSplitView {
+                List(selection: $selectedTab) {
+                    Section {
+                        ForEach(AppTab.allCases, id: \.rawValue) { tab in
+                            Label(tab.label, systemImage: tab.icon).tag(tab)
+                        }
+                    }
                 }
-                .tabItem { Label(tab.label, systemImage: tab.icon) }
-                .tag(tab)
+                .listStyle(.sidebar)
+                .frame(minWidth: 180)
+                .background(.ultraThinMaterial)
+            } detail: {
+                tabContent(for: selectedTab)
+                    .frame(minWidth: 500, minHeight: 400)
             }
-        }
-        #if os(iOS)
-        .tabViewStyle(.sidebarAdaptable)
+            .task { viewModel.loadConversations() }
+            .alert("Error", isPresented: $showError) {
+                Button("OK") { showError = false }
+            } message: {
+                Text(errorMessage)
+            }
+        #else
+            TabView(selection: $selectedTab) {
+                ForEach(AppTab.allCases, id: \.rawValue) { tab in
+                    NavigationStack {
+                        tabContent(for: tab)
+                            .navigationTitle(tab.label)
+                            .navigationBarTitleDisplayMode(.inline)
+                    }
+                    .tabItem { Label(tab.label, systemImage: tab.icon) }
+                    .tag(tab)
+                }
+            }
+            .tabViewStyle(.sidebarAdaptable)
+            .alert("Error", isPresented: $showError) {
+                Button("OK") { showError = false }
+            } message: {
+                Text(errorMessage)
+            }
         #endif
-        .alert("Error", isPresented: $showError) {
-            Button("OK") { showError = false }
-        } message: {
-            Text(errorMessage)
-        }
-        .task {
-            viewModel.loadConversations()
-        }
     }
 
     @ViewBuilder
