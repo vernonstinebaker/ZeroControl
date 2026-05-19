@@ -19,6 +19,7 @@ final class ChatViewModel {
     private var currentStreamTask: Task<Void, Error>?
     private var meta: ZeroClawMetaInfo?
 
+    let mcpManager: MCPServerManager
     let serverManager: ServerManager
     let conversationStore: ConversationStore
     let modelPicker: ModelPickerViewModel
@@ -35,6 +36,7 @@ final class ChatViewModel {
 
     init(client: some ACPClientProtocol) {
         self.client = client
+        mcpManager = MCPServerManager()
         serverManager = ServerManager()
         conversationStore = ConversationStore()
         modelPicker = ModelPickerViewModel()

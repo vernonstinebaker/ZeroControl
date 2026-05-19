@@ -35,10 +35,11 @@ struct DashboardView: View {
                     )
                     DashboardStatCard(
                         title: "MCP Tools",
-                        value: "0",
+                        value: "\(viewModel.mcpManager.servers.count)",
                         icon: "hammer",
                         color: .purple,
-                        subtitle: "No MCP servers configured"
+                        subtitle: viewModel.mcpManager.servers.isEmpty
+                            ? "No MCP servers" : "\(viewModel.mcpManager.tools.count) tools"
                     )
                 }
 
@@ -196,11 +197,12 @@ struct MCPSettingsContent: View {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
                 Text("MCP Servers")
                     .font(.title2).fontWeight(.semibold).padding(.top)
-
+                Text("\(viewModel.mcpManager.servers.count) configured")
+                    .font(.caption).foregroundStyle(.secondary)
                 ContentUnavailableView(
-                    "MCP Coming Soon",
+                    "MCP Management",
                     systemImage: "hammer",
-                    description: Text("Model Context Protocol support is in development")
+                    description: Text("Add MCP servers to extend the agent with tools")
                 )
             }
             .padding()

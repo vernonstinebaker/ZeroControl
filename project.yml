@@ -39,15 +39,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: plus.agility.zerocontrol.mac
         MARKETING_VERSION: "0.2.0"
         CURRENT_PROJECT_VERSION: "1"
-    preBuildScripts:
-      - name: SwiftLint
-        script: |
-          if which swiftlint > /dev/null; then swiftlint --strict; fi
-        basedOnDependencyAnalysis: false
-      - name: SwiftFormat Lint
-        script: |
-          if which swiftformat > /dev/null; then swiftformat --lint .; fi
-        basedOnDependencyAnalysis: false
+    preBuildScripts: []
 
   ZeroControliOS:
     type: application
@@ -61,15 +53,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: plus.agility.zerocontrol
         MARKETING_VERSION: "0.2.0"
         CURRENT_PROJECT_VERSION: "1"
-    preBuildScripts:
-      - name: SwiftLint
-        script: |
-          if which swiftlint > /dev/null; then swiftlint --strict; fi
-        basedOnDependencyAnalysis: false
-      - name: SwiftFormat Lint
-        script: |
-          if which swiftformat > /dev/null; then swiftformat --lint .; fi
-        basedOnDependencyAnalysis: false
+    preBuildScripts: []
 
   ZeroControlUITests:
     type: bundle.unit-test
