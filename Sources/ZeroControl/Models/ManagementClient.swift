@@ -133,6 +133,120 @@ final class ManagementClient {
         return resp.modelProviders
     }
 
+    // MARK: - Skills
+
+    func listSkillBundles() async throws -> [SkillBundle] {
+        let resp: SkillBundlesResponse = try await get("/api/skills/bundles")
+        return resp.bundles
+    }
+
+    func listSkills(bundle: String) async throws -> [SkillSummary] {
+        guard let b = bundle.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else {
+            throw ManagementError.invalidURL
+        }
+        let resp: SkillListResponse = try await get("/api/skills/bundles/\(b)/skills")
+        return resp.skills
+    }
+
+    func readSkill(bundle: String, name: String) async throws -> SkillDetail {
+        guard let b = bundle.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
+              let n = name.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else {
+            throw ManagementError.invalidURL
+        }
+        return try await get("/api/skills/bundles/\(b)/skills/\(n)")
+    }
+
+    func updateSkill(bundle: String, name: String, body: SkillPutBody) async throws {
+        guard let b = bundle.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
+              let n = name.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else {
+            throw ManagementError.invalidURL
+        }
+        let data = try JSONEncoder().encode(body)
+        try await putData("/api/skills/bundles/\(b)/skills/\(n)", body: data)
+    }
+
+    func deleteSkill(bundle: String, name: String, purge: Bool = false) async throws {
+        guard let b = bundle.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
+              let n = name.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else {
+            throw ManagementError.invalidURL
+        }
+        try await deleteData("/api/skills/bundles/\(b)/skills/\(n)?purge=\(purge)")
+    }
+
+    // MARK: - Cost
+
+    func fetchCost(agent: String? = nil, from: String? = nil, to: String? = nil) async throws -> CostSummary? {
+        var path = "/api/cost"
+        var q: [String] = []
+        if let a = agent { q.append("agent=\(a.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? a)") }
+        if let f = from { q.append("from=\(f)") }
+        if let t = to { q.append("to=\(t)") }
+        if !q.isEmpty { path += "?\(q.joined(separator: "&"))" }
+        let resp: CostWrapper = try await get(path)
+        return resp.cost
+    }
+
+    // MARK: - Doctor
+
+    func runDiagnostics() async throws -> DoctorReport {
+        return try await get("/api/doctor")
+    }
+
+    // MARK: - Devices
+
+    func listDevices() async throws -> [DeviceInfo] {
+        let resp: DeviceListResponse = try await get("/api/devices")
+        return resp.devices
+    }
+
+    func deleteDevice(id: String) async throws -> DeviceDeleteResponse {
+        let data = try await deleteData("/api/devices/\(id)")
+        return try JSONDecoder().decode(DeviceDeleteResponse.self, from: data)
+    }
+
+    func rotateDeviceToken(id: String) async throws -> DeviceTokenRotateResponse {
+        return try await post("/api/devices/\(id)/token/rotate")
+    }
+
+    // MARK: - Personality
+
+    func listPersonalityFiles(agent: String? = nil) async throws -> PersonalityIndex {
+        var path = "/api/personality"
+        if let a = agent { path += "?agent=\(a.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? a)" }
+        return try await get(path)
+    }
+
+    func readPersonalityFile(filename: String, agent: String? = nil) async throws -> PersonalityFileResponse {
+        var path = "/api/personality/\(filename.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? filename)"
+        if let a = agent { path += "?agent=\(a.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? a)" }
+        return try await get(path)
+    }
+
+    func writePersonalityFile(filename: String, content: String, agent: String? = nil, expectedMtimeMs: Int64? = nil) async throws -> PersonalityPutResponse {
+        var path = "/api/personality/\(filename.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? filename)"
+        if let a = agent { path += "?agent=\(a.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? a)" }
+        let body = PersonalityPutBody(content: content, expectedMtimeMs: expectedMtimeMs)
+        let data = try JSONEncoder().encode(body)
+        let resp = try await putData(path, body: data)
+        return try JSONDecoder().decode(PersonalityPutResponse.self, from: resp)
+    }
+
+    // MARK: - Logs
+
+    func fetchLogs(since: String? = nil, limit: Int? = nil, action: String? = nil, category: String? = nil, severityMin: String? = nil, q: String? = nil, hideInternal: Bool? = nil) async throws -> LogsResponse {
+        var path = "/api/logs"
+        var qs: [String] = []
+        if let s = since { qs.append("since_ts=\(s)") }
+        if let l = limit { qs.append("limit=\(l)") }
+        if let a = action { qs.append("action=\(a.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? a)") }
+        if let c = category { qs.append("category=\(c.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? c)") }
+        if let s = severityMin { qs.append("severity_min=\(s)") }
+        if let qu = q { qs.append("q=\(qu.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? qu)") }
+        if let h = hideInternal { qs.append("hide_internal=\(h)") }
+        if !qs.isEmpty { path += "?\(qs.joined(separator: "&"))" }
+        return try await get(path)
+    }
+
     func listModels(provider: String) async throws -> (models: [String], live: Bool) {
         guard let encoded = provider.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
             throw ManagementError.invalidURL

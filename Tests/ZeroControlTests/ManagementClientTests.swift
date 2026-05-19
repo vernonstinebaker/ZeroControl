@@ -225,9 +225,98 @@ final class ManagementClientTests: XCTestCase {
         let pending = try await client.checkReloadStatus()
         XCTAssertTrue(pending)
     }
+    // MARK: - Skills
+
+    func testListSkillBundles() async throws {
+        MockURLProtocol.responseData = """
+        {"bundles":[{"alias":"builtin","directory":"/skills/builtin","include":["*.md"],"exclude":["_*"]}]}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+        let bundles = try await client.listSkillBundles()
+        XCTAssertEqual(bundles.count, 1)
+        XCTAssertEqual(bundles.first?.alias, "builtin")
+    }
+
+    func testListSkills() async throws {
+        MockURLProtocol.responseData = """
+        {"skills":[{"bundle":"builtin","name":"test","directory":"/skills","frontmatter":{"name":"test","description":"a test"}}]}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+        let skills = try await client.listSkills(bundle: "builtin")
+        XCTAssertEqual(skills.count, 1)
+        XCTAssertEqual(skills.first?.name, "test")
+    }
+
+    func testReadSkill() async throws {
+        MockURLProtocol.responseData = """
+        {"bundle":"builtin","name":"test","frontmatter":{"name":"test","description":"a test"},"body":"# Hello"}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+        let detail = try await client.readSkill(bundle: "builtin", name: "test")
+        XCTAssertEqual(detail.body, "# Hello")
+    }
+
+    func testFetchCost() async throws {
+        MockURLProtocol.responseData = """
+        {"cost":{"session_cost_usd":0.05,"daily_cost_usd":1.2,"monthly_cost_usd":30.0,"total_tokens":50000,"request_count":100}}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+        let cost = try await client.fetchCost()
+        XCTAssertEqual(cost?.sessionCostUsd, 0.05)
+        XCTAssertEqual(cost?.totalTokens, 50000)
+    }
+
+    func testRunDiagnostics() async throws {
+        MockURLProtocol.responseData = """
+        {"results":[{"severity":"ok","category":"system","message":"All good"}],"summary":{"ok":1,"warnings":0,"errors":0}}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+        let report = try await client.runDiagnostics()
+        XCTAssertEqual(report.results?.count, 1)
+        XCTAssertEqual(report.summary?.ok, 1)
+    }
+
+    func testListDevices() async throws {
+        MockURLProtocol.responseData = """
+        {"devices":[{"id":"abc123","name":"iPhone","device_type":"ios","paired_at":"2026-01-01T00:00:00Z","last_seen":"2026-05-01T00:00:00Z","ip_address":"192.168.1.10"}],"count":1}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+        let devices = try await client.listDevices()
+        XCTAssertEqual(devices.count, 1)
+        XCTAssertEqual(devices.first?.name, "iPhone")
+    }
+
+    func testPersonalityList() async throws {
+        MockURLProtocol.responseData = """
+        {"files":[{"filename":"system.md","exists":true,"size":1024,"mtime_ms":1700000000000}],"max_chars":10000}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+        let index = try await client.listPersonalityFiles()
+        XCTAssertEqual(index.files.count, 1)
+        XCTAssertEqual(index.files.first?.filename, "system.md")
+    }
+
+    func testPersonalityRead() async throws {
+        MockURLProtocol.responseData = """
+        {"filename":"system.md","content":"Hello world","exists":true,"truncated":false,"mtime_ms":1700000000000}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+        let file = try await client.readPersonalityFile(filename: "system.md")
+        XCTAssertEqual(file.content, "Hello world")
+    }
+
+    func testFetchLogs() async throws {
+        MockURLProtocol.responseData = """
+        {"events":[{"action":"chat","outcome":"ok","timestamp":"2026-05-19T00:00:00Z","message":"test"}],"at_end":true,"daemon_started_at":"2026-01-01T00:00:00Z","attribution_keys":["agent"]}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+        let logs = try await client.fetchLogs()
+        XCTAssertEqual(logs.events?.count, 1)
+        XCTAssertEqual(logs.atEnd, true)
+    }
 }
 
-// MARK: - MockURLProtocol (extended)
+// MARK: - MockURLProtocol
 
 final class MockURLProtocol: URLProtocol {
     nonisolated(unsafe) static var responseData = Data()

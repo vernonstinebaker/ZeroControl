@@ -296,49 +296,45 @@ struct ServerDetailView: View {
                     GlassCard {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Management").font(.headline)
-                            NavigationLink(destination: AgentConfigView(
-                                server: server,
-                                authToken: token
-                            )) {
+                            NavigationLink(destination: AgentConfigView(server: server, authToken: token)) {
                                 Label("Agent Configuration", systemImage: "slider.horizontal.3")
                             }
-                            NavigationLink(destination: AutonomyView(
-                                server: server,
-                                authToken: token
-                            )) {
+                            NavigationLink(destination: AutonomyView(server: server, authToken: token)) {
                                 Label("Autonomy & Safety", systemImage: "shield")
                             }
-                            NavigationLink(destination: CronJobListView(
-                                server: server,
-                                authToken: token
-                            )) {
+                            NavigationLink(destination: CronJobListView(server: server, authToken: token)) {
                                 Label("Cron Jobs", systemImage: "clock.arrow.2.circlepath")
                             }
-                            NavigationLink(destination: ChannelStatusListView(
-                                server: server,
-                                authToken: token
-                            )) {
+                            NavigationLink(destination: ChannelStatusListView(server: server, authToken: token)) {
                                 Label("Channels", systemImage: "antenna.radiowaves.left.and.right")
                             }
-                            NavigationLink(destination: MemoryListView(
-                                server: server,
-                                authToken: token
-                            )) {
+                            NavigationLink(destination: MemoryListView(server: server, authToken: token)) {
                                 Label("Memory", systemImage: "brain")
                             }
-                            NavigationLink(destination: SessionListView(
-                                server: server,
-                                authToken: token
-                            )) {
+                            NavigationLink(destination: SessionListView(server: server, authToken: token)) {
                                 Label("Sessions", systemImage: "rectangle.3.group")
                             }
-                            NavigationLink(destination: ModelProviderListView(
-                                server: server,
-                                authToken: token
-                            )) {
-                                Label("Model Providers", systemImage: "cpu")
+                            NavigationLink(destination: ModelProviderListView(server: server, authToken: token)) {
+                                Label("Models", systemImage: "cpu")
                             }
-                            .buttonStyle(.bordered)
+                            NavigationLink(destination: SkillBundleListView(server: server, authToken: token)) {
+                                Label("Skills", systemImage: "book")
+                            }
+                            NavigationLink(destination: CostSummaryView(server: server, authToken: token)) {
+                                Label("Cost", systemImage: "dollarsign")
+                            }
+                            NavigationLink(destination: DoctorView(server: server, authToken: token)) {
+                                Label("Doctor", systemImage: "stethoscope")
+                            }
+                            NavigationLink(destination: PersonalityListView(server: server, authToken: token)) {
+                                Label("Personality", systemImage: "person")
+                            }
+                            NavigationLink(destination: DeviceListView(server: server, authToken: token)) {
+                                Label("Devices", systemImage: "ipad")
+                            }
+                            NavigationLink(destination: LogListView(server: server, authToken: token)) {
+                                Label("Logs", systemImage: "text.alignleft")
+                            }
                         }
                     }
                 }

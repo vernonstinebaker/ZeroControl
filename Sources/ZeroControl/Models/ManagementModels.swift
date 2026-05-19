@@ -222,6 +222,258 @@ struct CronSettingsResponse: Codable {
     }
 }
 
+// MARK: - Skill Models
+
+struct SkillBundle: Codable, Identifiable {
+    let alias: String
+    let directory: String
+    let include: [String]?
+    let exclude: [String]?
+    var id: String { alias }
+}
+
+struct SkillBundlesResponse: Codable { let bundles: [SkillBundle] }
+
+struct SkillSummary: Codable, Identifiable {
+    let bundle: String
+    let name: String
+    let directory: String
+    let frontmatter: SkillFrontmatter?
+    var id: String { "\(bundle)/\(name)" }
+}
+
+struct SkillListResponse: Codable { let skills: [SkillSummary] }
+
+struct SkillFrontmatter: Codable {
+    let name: String
+    let description: String
+    let license: String?
+    let author: String?
+    let version: String?
+    let category: String?
+}
+
+struct SkillDetail: Codable {
+    let bundle: String
+    let name: String
+    let frontmatter: SkillFrontmatter?
+    let body: String?
+}
+
+struct SkillPutBody: Codable {
+    let frontmatter: SkillFrontmatter
+    let body: String?
+}
+
+// MARK: - Cost Models
+
+struct CostSummary: Codable {
+    let sessionCostUsd: Double?
+    let dailyCostUsd: Double?
+    let monthlyCostUsd: Double?
+    let totalTokens: UInt64?
+    let requestCount: Int?
+    let byModel: [String: ModelCostStats]?
+    let byAgent: [String: AgentCostStats]?
+
+    enum CodingKeys: String, CodingKey {
+        case requestCount = "request_count"
+        case totalTokens = "total_tokens"
+        case sessionCostUsd = "session_cost_usd"
+        case dailyCostUsd = "daily_cost_usd"
+        case monthlyCostUsd = "monthly_cost_usd"
+        case byModel = "by_model"
+        case byAgent = "by_agent"
+    }
+}
+
+struct ModelCostStats: Codable {
+    let model: String?
+    let costUsd: Double?
+    let totalTokens: UInt64?
+    let inputTokens: UInt64?
+    let outputTokens: UInt64?
+    let cachedInputTokens: UInt64?
+    let requestCount: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case model, costUsd = "cost_usd", totalTokens = "total_tokens"
+        case inputTokens = "input_tokens", outputTokens = "output_tokens"
+        case cachedInputTokens = "cached_input_tokens", requestCount = "request_count"
+    }
+}
+
+struct AgentCostStats: Codable {
+    let agentAlias: String?
+    let costUsd: Double?
+    let totalTokens: UInt64?
+    let inputTokens: UInt64?
+    let outputTokens: UInt64?
+    let cachedInputTokens: UInt64?
+    let requestCount: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case agentAlias = "agent_alias", costUsd = "cost_usd"
+        case totalTokens = "total_tokens", inputTokens = "input_tokens"
+        case outputTokens = "output_tokens", cachedInputTokens = "cached_input_tokens"
+        case requestCount = "request_count"
+    }
+}
+
+struct CostWrapper: Codable { let cost: CostSummary? }
+
+// MARK: - Doctor Models
+
+struct DiagResult: Codable, Identifiable {
+    let severity: String
+    let category: String
+    let message: String
+    var id: String { "\(severity)/\(category)/\(message)" }
+}
+
+struct DiagSummary: Codable { let ok: Int; let warnings: Int; let errors: Int }
+
+struct DoctorReport: Codable {
+    let results: [DiagResult]?
+    let summary: DiagSummary?
+}
+
+// MARK: - Device Models
+
+struct DeviceInfo: Codable, Identifiable {
+    let id: String
+    let name: String?
+    let deviceType: String?
+    let pairedAt: String?
+    let lastSeen: String?
+    let ipAddress: String?
+    let capabilities: [String]?
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, capabilities
+        case deviceType = "device_type"
+        case pairedAt = "paired_at"
+        case lastSeen = "last_seen"
+        case ipAddress = "ip_address"
+    }
+}
+
+struct DeviceListResponse: Codable {
+    let devices: [DeviceInfo]
+    let count: Int?
+}
+
+struct DeviceDeleteResponse: Codable {
+    let message: String?
+    let deviceId: String?
+    enum CodingKeys: String, CodingKey {
+        case message; case deviceId = "device_id"
+    }
+}
+
+struct DeviceTokenRotateResponse: Codable {
+    let deviceId: String?
+    let pairingCode: String?
+    let message: String?
+    enum CodingKeys: String, CodingKey {
+        case message; case deviceId = "device_id"; case pairingCode = "pairing_code"
+    }
+}
+
+// MARK: - Personality Models
+
+struct PersonalityIndex: Codable {
+    let files: [PersonalityIndexEntry]
+    let maxChars: Int?
+    enum CodingKeys: String, CodingKey {
+        case files; case maxChars = "max_chars"
+    }
+}
+
+struct PersonalityIndexEntry: Codable {
+    let filename: String
+    let exists: Bool
+    let size: UInt64?
+    let mtimeMs: Int64?
+    enum CodingKeys: String, CodingKey {
+        case filename, exists, size; case mtimeMs = "mtime_ms"
+    }
+}
+
+struct PersonalityFileResponse: Codable {
+    let filename: String
+    var content: String
+    let exists: Bool
+    let truncated: Bool?
+    var mtimeMs: Int64?
+    enum CodingKeys: String, CodingKey {
+        case filename, content, exists, truncated; case mtimeMs = "mtime_ms"
+    }
+}
+
+struct PersonalityPutBody: Codable {
+    let content: String
+    let expectedMtimeMs: Int64?
+    enum CodingKeys: String, CodingKey {
+        case content; case expectedMtimeMs = "expected_mtime_ms"
+    }
+}
+
+struct PersonalityPutResponse: Codable {
+    let bytesWritten: UInt64?
+    let mtimeMs: Int64?
+    enum CodingKeys: String, CodingKey {
+        case bytesWritten = "bytes_written"; case mtimeMs = "mtime_ms"
+    }
+}
+
+// MARK: - Generic Empty Response
+
+struct EmptySuccess: Codable {}
+
+// MARK: - Log Models
+
+struct LogsResponse: Decodable {
+    let events: [[String: Any]]?
+    let nextCursor: [String]?
+    let atEnd: Bool?
+    let daemonStartedAt: String?
+    let attributionKeys: [String]?
+
+    enum CodingKeys: String, CodingKey {
+        case events, atEnd = "at_end", attributionKeys = "attribution_keys"
+        case nextCursor = "next_cursor", daemonStartedAt = "daemon_started_at"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        atEnd = try c.decodeIfPresent(Bool.self, forKey: .atEnd)
+        daemonStartedAt = try c.decodeIfPresent(String.self, forKey: .daemonStartedAt)
+        attributionKeys = try c.decodeIfPresent([String].self, forKey: .attributionKeys)
+        nextCursor = try c.decodeIfPresent([String].self, forKey: .nextCursor)
+        if let raw = try c.decodeIfPresent([[String: AnyJSON]].self, forKey: .events) {
+            events = raw.map { $0.mapValues { $0.value } }
+        } else {
+            events = nil
+        }
+    }
+}
+
+/// Flexible JSON value using JSONSerialization
+private struct AnyJSON: Decodable {
+    let value: Any
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if let v = try? container.decode(String.self) { value = v }
+        else if let v = try? container.decode(Int.self) { value = v }
+        else if let v = try? container.decode(Double.self) { value = v }
+        else if let v = try? container.decode(Bool.self) { value = v }
+        else if let v = try? container.decode([String: AnyJSON].self) { value = v.mapValues { $0.value } }
+        else if let v = try? container.decode([AnyJSON].self) { value = v.map { $0.value } }
+        else { value = NSNull() }
+    }
+}
+
 // MARK: - Provider/Model Catalog Models
 
 struct CatalogProvider: Codable, Identifiable {
