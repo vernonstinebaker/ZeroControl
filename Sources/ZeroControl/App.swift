@@ -198,6 +198,9 @@ struct ServerDetailView: View {
     let viewModel: ChatViewModel
     @State private var pairCode = ""
     @State private var isPairing = false
+    @State private var health: HealthResponse?
+    @State private var configSummary: [String: String] = [:]
+    @State private var isLoadingInfo = false
 
     var body: some View {
         ScrollView {
@@ -236,6 +239,56 @@ struct ServerDetailView: View {
                                 if isPairing { ProgressView().scaleEffect(0.7) }
                             }
                         }
+                    }
+                }
+
+                if viewModel.isConnected, let token = viewModel.authToken {
+                    GlassCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Server Info").font(.headline)
+                            if isLoadingInfo {
+                                HStack { Spacer()
+                                    ProgressView("Loading...")
+                                    Spacer()
+                                }
+                            } else {
+                                ForEach(configSummary.sorted(by: { $0.key < $1.key }), id: \.key) { key, value in
+                                    LabeledContent(key, value: value).font(.callout)
+                                }
+                                if let runtime = health?.runtime?.components {
+                                    ForEach(runtime.sorted(by: { $0.key < $1.key }), id: \.key) { name, comp in
+                                        HStack {
+                                            Circle().fill(comp.status == "ok" ? Color.green : Color.red).frame(
+                                                width: 6,
+                                                height: 6
+                                            )
+                                            Text(name).font(.caption)
+                                            Spacer()
+                                            Text(comp.status ?? "unknown").font(.caption2).foregroundStyle(.secondary)
+                                        }
+                                    }
+                                }
+                                if configSummary.isEmpty, health?.runtime?.components == nil {
+                                    Text("No data available").font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                    .task {
+                        isLoadingInfo = true
+                        let mgmt = ManagementClient(baseURL: server.url, token: token)
+                        if let h = try? await mgmt.fetchHealth() { health = h }
+                        if let s = try? await mgmt.fetchStatus() as? [String: [String: Any]] {
+                            // Extract top-level config keys
+                            for (key, value) in s {
+                                if let str = value as? String { configSummary[key] = str }
+                                else if
+                                    let dict = value as? [String: Any],
+                                    let name = dict["name"] as? String ??
+                                    dict["model"] as? String { configSummary[key] = name }
+                            }
+                        }
+                        isLoadingInfo = false
                     }
                 }
 
