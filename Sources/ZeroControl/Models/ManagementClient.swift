@@ -126,6 +126,34 @@ final class ManagementClient {
         return try await patchDecode("/api/cron/settings", body: data)
     }
 
+    // MARK: - Memory
+
+    func listMemory(query: String? = nil, category: String? = nil, agent: String? = nil) async throws -> [MemoryEntry] {
+        var path = "/api/memory"
+        var params: [String] = []
+        if let query { params.append("query=\(query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? query)") }
+        if let category { params.append("category=\(category.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? category)") }
+        if let agent { params.append("agent=\(agent.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? agent)") }
+        if !params.isEmpty { path += "?\(params.joined(separator: "&"))" }
+        let resp: MemoryListResponse = try await get(path)
+        return resp.entries
+    }
+
+    func storeMemory(key: String, content: String, category: String? = nil, agent: String? = nil) async throws {
+        let body = MemoryStoreBody(key: key, content: content, category: category, agent: agent)
+        let data = try JSONEncoder().encode(body)
+        _ = try await postData("/api/memory", body: data)
+    }
+
+    func deleteMemory(key: String, agent: String? = nil) async throws {
+        var path = "/api/memory/\(key.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? key)"
+        if let agent {
+            let encoded = agent.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? agent
+            path += "?agent=\(encoded)"
+        }
+        _ = try await deleteData(path)
+    }
+
     // MARK: - Channels
 
     func listChannels() async throws -> [ChannelInfo] {
@@ -168,6 +196,10 @@ final class ManagementClient {
 
     private func getData(_ path: String) async throws -> Data {
         try await requestData(method: "GET", path: path, body: nil)
+    }
+
+    private func postData(_ path: String, body: Data) async throws -> Data {
+        try await requestData(method: "POST", path: path, body: body)
     }
 
     private func putData(_ path: String, body: Data) async throws -> Data {

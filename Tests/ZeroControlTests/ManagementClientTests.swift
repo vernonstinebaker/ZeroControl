@@ -120,6 +120,43 @@ final class ManagementClientTests: XCTestCase {
         XCTAssertEqual(dict["value"] as? [String], ["git", "npm"])
     }
 
+    func testListMemory() async throws {
+        MockURLProtocol.responseData = """
+        {"entries":[{"id":"mem1","key":"test-key","content":"test content","category":"core","timestamp":"2026-01-01T00:00:00Z"}]}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+
+        let entries = try await client.listMemory()
+        XCTAssertEqual(entries.count, 1)
+        XCTAssertEqual(entries.first?.key, "test-key")
+        XCTAssertEqual(entries.first?.content, "test content")
+    }
+
+    func testStoreMemory() async throws {
+        MockURLProtocol.responseData = """
+        {"status":"ok"}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+
+        try await client.storeMemory(key: "k", content: "c", category: "core")
+
+        let request = try XCTUnwrap(MockURLProtocol.lastRequest)
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertTrue(request.url?.path.hasSuffix("/api/memory") ?? false)
+    }
+
+    func testDeleteMemory() async throws {
+        MockURLProtocol.responseData = """
+        {"status":"ok","deleted":1}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+
+        try await client.deleteMemory(key: "test-key")
+
+        let request = try XCTUnwrap(MockURLProtocol.lastRequest)
+        XCTAssertEqual(request.httpMethod, "DELETE")
+    }
+
     func testListChannels() async throws {
         MockURLProtocol.responseData = """
         {"channels":[{"name":"discord.main","type":"discord","alias":"main","owning_agent":"default","enabled":true,"status":"active","health":"healthy","message_count":0}]}

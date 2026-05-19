@@ -320,6 +320,12 @@ struct ServerDetailView: View {
                             )) {
                                 Label("Channels", systemImage: "antenna.radiowaves.left.and.right")
                             }
+                            NavigationLink(destination: MemoryListView(
+                                server: server,
+                                authToken: token
+                            )) {
+                                Label("Memory", systemImage: "brain")
+                            }
                             .buttonStyle(.bordered)
                         }
                     }

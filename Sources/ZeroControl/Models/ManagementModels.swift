@@ -222,6 +222,41 @@ struct CronSettingsResponse: Codable {
     }
 }
 
+// MARK: - Memory Models
+
+struct MemoryEntry: Codable, Identifiable {
+    let id: String
+    let key: String
+    let content: String
+    let category: String?
+    let timestamp: String?
+    let sessionId: String?
+    let score: Double?
+    let namespace: String?
+    let importance: Double?
+
+    enum CodingKeys: String, CodingKey {
+        case id, key, content, category, timestamp, score, namespace, importance
+        case sessionId = "session_id"
+    }
+}
+
+struct MemoryListResponse: Codable {
+    let entries: [MemoryEntry]
+}
+
+struct MemoryStoreBody: Codable {
+    let key: String
+    let content: String
+    let category: String?
+    let agent: String?
+}
+
+struct MemoryDeleteResponse: Codable {
+    let status: String?
+    let deleted: Int?
+}
+
 // MARK: - Channel Models
 
 struct ChannelInfo: Codable, Identifiable {
