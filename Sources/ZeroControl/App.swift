@@ -308,6 +308,12 @@ struct ServerDetailView: View {
                             )) {
                                 Label("Autonomy & Safety", systemImage: "shield")
                             }
+                            NavigationLink(destination: CronJobListView(
+                                server: server,
+                                authToken: token
+                            )) {
+                                Label("Cron Jobs", systemImage: "clock.arrow.2.circlepath")
+                            }
                             .buttonStyle(.bordered)
                         }
                     }

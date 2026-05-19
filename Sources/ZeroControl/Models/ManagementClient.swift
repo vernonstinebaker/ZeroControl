@@ -73,6 +73,59 @@ final class ManagementClient {
         _ = try await deleteData("/api/config/prop?path=\(encoded)")
     }
 
+    // MARK: - Cron Jobs
+
+    func listCronJobs() async throws -> [CronJob] {
+        let resp: CronListResponse = try await get("/api/cron")
+        return resp.jobs
+    }
+
+    func createCronJob(body: CronJobCreateBody) async throws -> CronJob {
+        let data = try JSONEncoder().encode(body)
+        let resp: CronJobResponse = try await postDecode("/api/cron", body: data)
+        return resp.job ?? CronJob(
+            id: "", name: nil, expression: "", command: "", prompt: nil,
+            jobType: "", model: nil, agentAlias: "", enabled: false,
+            sessionTarget: nil, deleteAfterRun: false, delivery: nil,
+            allowedTools: nil, createdAt: nil, nextRun: nil, lastRun: nil,
+            lastStatus: nil, lastOutput: nil
+        )
+    }
+
+    func updateCronJob(id: String, body: CronJobPatchBody) async throws -> CronJob {
+        let data = try JSONEncoder().encode(body)
+        let resp: CronJobResponse = try await patchDecode("/api/cron/\(id)", body: data)
+        return resp.job ?? CronJob(
+            id: "", name: nil, expression: "", command: "", prompt: nil,
+            jobType: "", model: nil, agentAlias: "", enabled: false,
+            sessionTarget: nil, deleteAfterRun: false, delivery: nil,
+            allowedTools: nil, createdAt: nil, nextRun: nil, lastRun: nil,
+            lastStatus: nil, lastOutput: nil
+        )
+    }
+
+    func deleteCronJob(id: String) async throws {
+        _ = try await deleteData("/api/cron/\(id)")
+    }
+
+    func runCronJob(id: String) async throws -> CronRunResponse {
+        try await post("/api/cron/\(id)/run")
+    }
+
+    func listCronRuns(id: String, limit: Int = 20) async throws -> [CronRun] {
+        let resp: CronRunsListResponse = try await get("/api/cron/\(id)/runs?limit=\(limit)")
+        return resp.runs
+    }
+
+    func getCronSettings() async throws -> CronSettings {
+        try await get("/api/cron/settings")
+    }
+
+    func patchCronSettings(_ settings: CronSettings) async throws -> CronSettingsResponse {
+        let data = try JSONEncoder().encode(settings)
+        return try await patchDecode("/api/cron/settings", body: data)
+    }
+
     // MARK: - Config (reload)
 
     func checkReloadStatus() async throws -> Bool {
@@ -93,6 +146,16 @@ final class ManagementClient {
 
     private func post<T: Decodable>(_ path: String) async throws -> T {
         let data = try await requestData(method: "POST", path: path, body: nil)
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+
+    private func postDecode<T: Decodable>(_ path: String, body: Data) async throws -> T {
+        let data = try await requestData(method: "POST", path: path, body: body)
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+
+    private func patchDecode<T: Decodable>(_ path: String, body: Data) async throws -> T {
+        let data = try await requestData(method: "PATCH", path: path, body: body)
         return try JSONDecoder().decode(T.self, from: data)
     }
 

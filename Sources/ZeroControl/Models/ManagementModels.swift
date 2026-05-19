@@ -97,6 +97,163 @@ struct AdminReloadResponse: Decodable {
     let message: String
 }
 
+// MARK: - Cron Job Models
+
+struct CronJob: Codable, Identifiable {
+    let id: String
+    let name: String?
+    let expression: String
+    let command: String
+    let prompt: String?
+    let jobType: String
+    let model: String?
+    let agentAlias: String
+    let enabled: Bool
+    let sessionTarget: String?
+    let deleteAfterRun: Bool
+    let delivery: DeliveryConfig?
+    let allowedTools: [String]?
+    let createdAt: String?
+    let nextRun: String?
+    let lastRun: String?
+    let lastStatus: String?
+    let lastOutput: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, expression, command, prompt, model, enabled, delivery
+        case jobType = "job_type"
+        case agentAlias = "agent_alias"
+        case sessionTarget = "session_target"
+        case deleteAfterRun = "delete_after_run"
+        case allowedTools = "allowed_tools"
+        case createdAt = "created_at"
+        case nextRun = "next_run"
+        case lastRun = "last_run"
+        case lastStatus = "last_status"
+        case lastOutput = "last_output"
+    }
+}
+
+struct DeliveryConfig: Codable {
+    let mode: String?
+    let channel: String?
+    let to: String?
+    let threadId: String?
+    let bestEffort: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case mode, channel, to
+        case threadId = "thread_id"
+        case bestEffort = "best_effort"
+    }
+}
+
+struct CronRun: Codable, Identifiable {
+    let id: Int64
+    let jobId: String
+    let startedAt: String
+    let finishedAt: String
+    let status: String
+    let output: String?
+    let durationMs: Int64?
+
+    enum CodingKeys: String, CodingKey {
+        case id, status, output
+        case jobId = "job_id"
+        case startedAt = "started_at"
+        case finishedAt = "finished_at"
+        case durationMs = "duration_ms"
+    }
+}
+
+struct CronSettings: Codable {
+    let enabled: Bool?
+    let catchUpOnStartup: Bool?
+    let maxRunHistory: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case enabled
+        case catchUpOnStartup = "catch_up_on_startup"
+        case maxRunHistory = "max_run_history"
+    }
+}
+
+struct CronListResponse: Codable {
+    let jobs: [CronJob]
+}
+
+struct CronJobResponse: Codable {
+    let status: String?
+    let job: CronJob?
+}
+
+struct CronRunResponse: Codable {
+    let status: String?
+    let jobId: String?
+    let success: Bool?
+    let output: String?
+    let durationMs: Int64?
+    let startedAt: String?
+    let finishedAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case status, success, output
+        case jobId = "job_id"
+        case durationMs = "duration_ms"
+        case startedAt = "started_at"
+        case finishedAt = "finished_at"
+    }
+}
+
+struct CronRunsListResponse: Codable {
+    let runs: [CronRun]
+}
+
+struct CronSettingsResponse: Codable {
+    let status: String?
+    let enabled: Bool?
+    let catchUpOnStartup: Bool?
+    let maxRunHistory: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case status, enabled
+        case catchUpOnStartup = "catch_up_on_startup"
+        case maxRunHistory = "max_run_history"
+    }
+}
+
+// MARK: - Cron Job Request Bodies
+
+struct CronJobCreateBody: Codable {
+    let agent: String
+    let name: String?
+    let schedule: String
+    let command: String?
+    let jobType: String?
+    let prompt: String?
+    let delivery: DeliveryConfig?
+    let sessionTarget: String?
+    let model: String?
+    let allowedTools: [String]?
+    let deleteAfterRun: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case agent, name, schedule, command, prompt, model, delivery
+        case jobType = "job_type"
+        case sessionTarget = "session_target"
+        case allowedTools = "allowed_tools"
+        case deleteAfterRun = "delete_after_run"
+    }
+}
+
+struct CronJobPatchBody: Codable {
+    let agent: String
+    let name: String?
+    let schedule: String?
+    let command: String?
+    let prompt: String?
+}
+
 struct DriftEntry: Decodable {
     let path: String
     let drifted: Bool
