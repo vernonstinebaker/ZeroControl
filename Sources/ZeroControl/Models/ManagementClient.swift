@@ -126,6 +126,21 @@ final class ManagementClient {
         return try await patchDecode("/api/cron/settings", body: data)
     }
 
+    // MARK: - Model Catalog
+
+    func listModelProviders() async throws -> [CatalogProvider] {
+        let resp: CatalogResponse = try await get("/api/onboard/catalog")
+        return resp.modelProviders
+    }
+
+    func listModels(provider: String) async throws -> (models: [String], live: Bool) {
+        guard let encoded = provider.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
+            throw ManagementError.invalidURL
+        }
+        let resp: ModelsResponse = try await get("/api/onboard/catalog/models?model_provider=\(encoded)")
+        return (resp.models, resp.live)
+    }
+
     // MARK: - Sessions
 
     func listSessions() async throws -> [SessionInfo] {

@@ -222,6 +222,40 @@ struct CronSettingsResponse: Codable {
     }
 }
 
+// MARK: - Provider/Model Catalog Models
+
+struct CatalogProvider: Codable, Identifiable {
+    let name: String
+    let displayName: String
+    let local: Bool
+
+    var id: String { name }
+
+    enum CodingKeys: String, CodingKey {
+        case name, local
+        case displayName = "display_name"
+    }
+}
+
+struct CatalogResponse: Codable {
+    let modelProviders: [CatalogProvider]
+
+    enum CodingKeys: String, CodingKey {
+        case modelProviders = "model_providers"
+    }
+}
+
+struct ModelsResponse: Codable {
+    let modelProvider: String
+    let models: [String]
+    let live: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case models, live
+        case modelProvider = "model_provider"
+    }
+}
+
 // MARK: - Session Models
 
 struct SessionInfo: Codable, Identifiable {

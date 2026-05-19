@@ -120,6 +120,18 @@ final class ManagementClientTests: XCTestCase {
         XCTAssertEqual(dict["value"] as? [String], ["git", "npm"])
     }
 
+    func testListModelProviders() async throws {
+        MockURLProtocol.responseData = """
+        {"model_providers":[{"name":"openai","display_name":"OpenAI","local":false},{"name":"ollama","display_name":"Ollama","local":true}]}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+
+        let providers = try await client.listModelProviders()
+        XCTAssertEqual(providers.count, 2)
+        XCTAssertEqual(providers.first?.name, "openai")
+        XCTAssertTrue(providers.last?.local ?? false)
+    }
+
     func testListSessions() async throws {
         MockURLProtocol.responseData = """
         {"sessions":[{"session_id":"s1","session_key":"gw_s1","created_at":"2026-01-01T00:00:00Z","last_activity":"2026-01-01T01:00:00Z","message_count":5,"agent_alias":"default"}]}

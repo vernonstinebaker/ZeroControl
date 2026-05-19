@@ -332,6 +332,12 @@ struct ServerDetailView: View {
                             )) {
                                 Label("Sessions", systemImage: "rectangle.3.group")
                             }
+                            NavigationLink(destination: ModelProviderListView(
+                                server: server,
+                                authToken: token
+                            )) {
+                                Label("Model Providers", systemImage: "cpu")
+                            }
                             .buttonStyle(.bordered)
                         }
                     }
