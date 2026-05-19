@@ -93,7 +93,14 @@ final class ACPClient: ACPClientProtocol {
 
         let responseData = try await receiveResponse()
         activeOnUpdate = nil
-        return try JSONDecoder().decode(SessionPromptResult.self, from: responseData)
+        guard
+            let dict = try JSONSerialization.jsonObject(with: responseData) as? [String: Any],
+            let result = dict["result"] else
+        {
+            throw ACPClientError.serverError("Invalid session/prompt response")
+        }
+        let resultData = try JSONSerialization.data(withJSONObject: result)
+        return try JSONDecoder().decode(SessionPromptResult.self, from: resultData)
     }
 
     func cancelPrompt(sessionId: String) async {

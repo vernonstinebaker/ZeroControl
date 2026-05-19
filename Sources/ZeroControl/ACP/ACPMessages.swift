@@ -174,6 +174,33 @@ struct SessionPromptResult: Codable {
     let sessionId: String
     let stopReason: String
     let content: String?
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        sessionId = try container.decode(String.self, forKey: .sessionId)
+        stopReason = try container.decode(String.self, forKey: .stopReason)
+        if let str = try? container.decode(String.self, forKey: .content) {
+            content = str
+        } else if let arr = try? container.decode([ContentBlock].self, forKey: .content) {
+            content = arr.map { b in
+                if b.type == "text", let t = b.text { return t }
+                if b.type == "content", let c = b.content { return c }
+                return ""
+            }.joined()
+        } else {
+            content = nil
+        }
+    }
+
+    private struct ContentBlock: Codable {
+        let type: String?
+        let text: String?
+        let content: String?
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case sessionId, stopReason, content
+    }
 }
 
 struct SessionStopParams: Codable {
