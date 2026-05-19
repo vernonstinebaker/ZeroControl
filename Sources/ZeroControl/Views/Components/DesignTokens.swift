@@ -28,9 +28,9 @@ enum DesignTokens {
 
 struct GlassSurface<Content: View>: View {
     let content: Content
-    var padding: CGFloat = DesignTokens.Spacing.md
+    var padding: CGFloat = 16
 
-    init(padding: CGFloat = DesignTokens.Spacing.md, @ViewBuilder content: () -> Content) {
+    init(padding: CGFloat = 16, @ViewBuilder content: () -> Content) {
         self.content = content()
         self.padding = padding
     }
@@ -38,9 +38,9 @@ struct GlassSurface<Content: View>: View {
     var body: some View {
         content
             .padding(padding)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.card))
+            .background(.regularMaterial, in: .rect(cornerRadius: 16))
             .overlay(
-                RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.card)
+                RoundedRectangle(cornerRadius: 16)
                     .stroke(.primary.opacity(0.08), lineWidth: 0.5)
             )
     }

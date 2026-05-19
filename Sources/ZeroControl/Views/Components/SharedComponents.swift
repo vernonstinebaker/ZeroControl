@@ -14,7 +14,7 @@ struct GlassCard<Content: View>: View {
     var body: some View {
         content
             .padding(padding)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.card))
+            .background(.regularMaterial, in: .rect(cornerRadius: DesignTokens.CornerRadius.card))
     }
 }
 
