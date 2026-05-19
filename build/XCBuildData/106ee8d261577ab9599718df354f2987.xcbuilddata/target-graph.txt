@@ -1,0 +1,4 @@
+Target dependency graph (2 targets)
+Target 'ZeroControlTests' in project 'ZeroControl'
+➜ Explicit dependency on target 'ZeroControlMac' in project 'ZeroControl'
+Target 'ZeroControlMac' in project 'ZeroControl' (no dependencies)
