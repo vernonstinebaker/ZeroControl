@@ -292,6 +292,21 @@ struct ServerDetailView: View {
                     }
                 }
 
+                if viewModel.isConnected, let token = viewModel.authToken {
+                    GlassCard {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Management").font(.headline)
+                            NavigationLink(destination: AgentConfigView(
+                                server: server,
+                                authToken: token
+                            )) {
+                                Label("Agent Configuration", systemImage: "slider.horizontal.3")
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                    }
+                }
+
                 GlassCard {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Actions").font(.headline)

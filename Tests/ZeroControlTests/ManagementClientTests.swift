@@ -48,15 +48,80 @@ final class ManagementClientTests: XCTestCase {
             else { XCTFail("Wrong error type") }
         } catch { XCTFail("Unexpected: \(error)") }
     }
+
+    func testGetConfigProperty() async throws {
+        MockURLProtocol.responseData = """
+        {"path":"default_temperature","value":0.7,"warnings":[]}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+
+        let value = try await client.getConfigProperty("default_temperature")
+        XCTAssertEqual(value?.doubleValue, 0.7)
+    }
+
+    func testGetConfigPropertyReturnsString() async throws {
+        MockURLProtocol.responseData = """
+        {"path":"agents.defaults.model.primary","value":"gpt-4o","warnings":[]}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+
+        let value = try await client.getConfigProperty("agents.defaults.model.primary")
+        XCTAssertEqual(value?.stringValue, "gpt-4o")
+    }
+
+    func testSetConfigProperty() async throws {
+        MockURLProtocol.responseData = """
+        {"path":"default_temperature","value":0.5,"warnings":[]}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+
+        try await client.setConfigProperty(path: "default_temperature", value: PropValue(0.5))
+
+        let request = try XCTUnwrap(MockURLProtocol.lastRequest)
+        XCTAssertEqual(request.httpMethod, "PUT")
+        XCTAssertTrue(request.url?.path.hasSuffix("/api/config/prop") ?? false)
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json")
+        let body = try XCTUnwrap(request.httpBody, "PUT request must have body")
+        let json = try JSONSerialization.jsonObject(with: body)
+        let dict = try XCTUnwrap(json as? [String: Any])
+        XCTAssertEqual(dict["path"] as? String, "default_temperature")
+        XCTAssertEqual(dict["value"] as? Double, 0.5)
+    }
+
+    func testResetConfigProperty() async throws {
+        MockURLProtocol.responseData = """
+        {"path":"default_temperature","value":1.0,"warnings":["reset to default"]}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+
+        try await client.resetConfigProperty("default_temperature")
+
+        let request = MockURLProtocol.lastRequest
+        XCTAssertEqual(request?.httpMethod, "DELETE")
+    }
+
+    func testCheckReloadStatus() async throws {
+        MockURLProtocol.responseData = """
+        {"pending_reload":true}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+
+        let pending = try await client.checkReloadStatus()
+        XCTAssertTrue(pending)
+    }
 }
+
+// MARK: - MockURLProtocol (extended)
 
 final class MockURLProtocol: URLProtocol {
     nonisolated(unsafe) static var responseData = Data()
     nonisolated(unsafe) static var statusCode = 200
+    nonisolated(unsafe) static var lastRequest: URLRequest?
 
     static func reset() {
         responseData = Data()
         statusCode = 200
+        lastRequest = nil
     }
 
     override class func canInit(with request: URLRequest) -> Bool {
@@ -69,6 +134,27 @@ final class MockURLProtocol: URLProtocol {
 
     override func stopLoading() {}
     override func startLoading() {
+        let captured = request
+        Self.lastRequest = captured
+
+        // Reconstruct httpBody from httpBodyStream if needed
+        if captured.httpBody == nil, let stream = captured.httpBodyStream {
+            stream.open()
+            defer { stream.close() }
+            var data = Data()
+            let bufferSize = 4096
+            let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: bufferSize)
+            defer { buffer.deallocate() }
+            while stream.hasBytesAvailable {
+                let bytesRead = stream.read(buffer, maxLength: bufferSize)
+                guard bytesRead > 0 else { break }
+                data.append(buffer, count: bytesRead)
+            }
+            var mutableRequest = captured
+            mutableRequest.httpBody = data
+            Self.lastRequest = mutableRequest
+        }
+
         let response = HTTPURLResponse(
             url: request.url!,
             statusCode: Self.statusCode,

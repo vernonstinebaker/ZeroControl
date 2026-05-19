@@ -12,9 +12,13 @@ final class ManagementClient {
         self.session = session
     }
 
+    // MARK: - Health
+
     func fetchHealth() async throws -> HealthResponse {
         try await get("/health")
     }
+
+    // MARK: - Config (list)
 
     func fetchStatus() async throws -> [String: Any] {
         let data = try await getData("/api/config/list")
@@ -24,21 +28,95 @@ final class ManagementClient {
         return json
     }
 
+    func listConfig(prefix: String? = nil) async throws -> ListResponse {
+        var path = "/api/config/list"
+        if let prefix {
+            guard let encoded = prefix.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
+                throw ManagementError.invalidURL
+            }
+            path += "?prefix=\(encoded)"
+        }
+        return try await get(path)
+    }
+
+    // MARK: - Config (property CRUD)
+
+    func getConfigProperty(_ path: String) async throws -> PropValue? {
+        guard let encoded = path.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
+            throw ManagementError.invalidURL
+        }
+        let data = try await getData("/api/config/prop?path=\(encoded)")
+        let json = try JSONSerialization.jsonObject(with: data)
+        guard let dict = json as? [String: Any] else { throw ManagementError.invalidResponse }
+        if let value = dict["value"] {
+            return PropValue(value)
+        }
+        return nil
+    }
+
+    func setConfigProperty(path: String, value: PropValue) async throws {
+        let body: [String: Any] = ["path": path, "value": value.raw]
+        let data = try JSONSerialization.data(withJSONObject: body)
+        _ = try await putData("/api/config/prop", body: data)
+    }
+
+    func resetConfigProperty(_ path: String) async throws {
+        guard let encoded = path.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
+            throw ManagementError.invalidURL
+        }
+        _ = try await deleteData("/api/config/prop?path=\(encoded)")
+    }
+
+    // MARK: - Config (reload)
+
+    func checkReloadStatus() async throws -> Bool {
+        let resp: ReloadStatusResponse = try await get("/api/config/reload-status")
+        return resp.pendingReload
+    }
+
+    func triggerReload() async throws -> AdminReloadResponse {
+        try await post("/admin/reload")
+    }
+
+    // MARK: - Private helpers
+
     private func get<T: Decodable>(_ path: String) async throws -> T {
-        let data = try await getData(path)
+        let data = try await requestData(method: "GET", path: path, body: nil)
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+
+    private func post<T: Decodable>(_ path: String) async throws -> T {
+        let data = try await requestData(method: "POST", path: path, body: nil)
         return try JSONDecoder().decode(T.self, from: data)
     }
 
     private func getData(_ path: String) async throws -> Data {
+        try await requestData(method: "GET", path: path, body: nil)
+    }
+
+    private func putData(_ path: String, body: Data) async throws -> Data {
+        try await requestData(method: "PUT", path: path, body: body)
+    }
+
+    private func deleteData(_ path: String) async throws -> Data {
+        try await requestData(method: "DELETE", path: path, body: nil)
+    }
+
+    private func requestData(method: String, path: String, body: Data?) async throws -> Data {
         guard let url = URL(string: "\(baseURL)\(path)") else {
             throw ManagementError.invalidURL
         }
         var request = URLRequest(url: url)
+        request.httpMethod = method
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        if let body {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = body
+        }
         let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-            let body = String(data: data, encoding: .utf8) ?? ""
-            throw ManagementError.httpError((response as? HTTPURLResponse)?.statusCode ?? 0, body)
+        guard let http = response as? HTTPURLResponse, (200 ... 299).contains(http.statusCode) else {
+            let bodyStr = String(data: data, encoding: .utf8) ?? ""
+            throw ManagementError.httpError((response as? HTTPURLResponse)?.statusCode ?? 0, bodyStr)
         }
         return data
     }
