@@ -302,6 +302,12 @@ struct ServerDetailView: View {
                             )) {
                                 Label("Agent Configuration", systemImage: "slider.horizontal.3")
                             }
+                            NavigationLink(destination: AutonomyView(
+                                server: server,
+                                authToken: token
+                            )) {
+                                Label("Autonomy & Safety", systemImage: "shield")
+                            }
                             .buttonStyle(.bordered)
                         }
                     }

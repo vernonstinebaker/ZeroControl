@@ -100,6 +100,26 @@ final class ManagementClientTests: XCTestCase {
         XCTAssertEqual(request?.httpMethod, "DELETE")
     }
 
+    func testSetConfigArrayProperty() async throws {
+        MockURLProtocol.responseData = """
+        {"path":"risk_profiles.default.allowed_commands","value":["git","npm"],"warnings":[]}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+
+        try await client.setConfigArrayProperty(
+            path: "risk_profiles.default.allowed_commands",
+            values: ["git", "npm"]
+        )
+
+        let request = try XCTUnwrap(MockURLProtocol.lastRequest)
+        XCTAssertEqual(request.httpMethod, "PUT")
+        let body = try XCTUnwrap(request.httpBody)
+        let json = try JSONSerialization.jsonObject(with: body)
+        let dict = try XCTUnwrap(json as? [String: Any])
+        XCTAssertEqual(dict["path"] as? String, "risk_profiles.default.allowed_commands")
+        XCTAssertEqual(dict["value"] as? [String], ["git", "npm"])
+    }
+
     func testCheckReloadStatus() async throws {
         MockURLProtocol.responseData = """
         {"pending_reload":true}

@@ -39,6 +39,16 @@ struct StatusResponse: Codable {
     }
 }
 
+// MARK: - Autonomy Config
+
+struct AutonomyConfig: Equatable {
+    var level: String = "supervised"
+    var maxActionsPerHour: Int = 20
+    var blockHighRiskCommands: Bool = true
+    var requireApprovalForMediumRisk: Bool = true
+    var allowedCommands: [String] = []
+}
+
 // MARK: - Agent Config
 
 struct PropValue: @unchecked Sendable, Equatable {

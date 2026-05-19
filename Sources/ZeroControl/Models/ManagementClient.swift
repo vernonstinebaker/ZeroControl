@@ -60,6 +60,12 @@ final class ManagementClient {
         _ = try await putData("/api/config/prop", body: data)
     }
 
+    func setConfigArrayProperty(path: String, values: [String]) async throws {
+        let body: [String: Any] = ["path": path, "value": values]
+        let data = try JSONSerialization.data(withJSONObject: body)
+        _ = try await putData("/api/config/prop", body: data)
+    }
+
     func resetConfigProperty(_ path: String) async throws {
         guard let encoded = path.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
             throw ManagementError.invalidURL
