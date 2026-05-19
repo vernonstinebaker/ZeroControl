@@ -24,3 +24,4 @@ AGENTS.local.md
 
 # Periphery
 .periphery_cache/
+build/
