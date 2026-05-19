@@ -28,31 +28,9 @@ final class AppearanceManager {
     private var needsApply = false
 
     var appearance: AppAppearance = .system {
-        didSet { needsApply = true; save() }
-    }
-
-    init() {
-        if let raw = UserDefaults.standard.string(forKey: "appAppearance"),
-           let mode = AppAppearance(rawValue: raw)
-        {
-            appearance = mode
+        didSet { needsApply = true
+            save()
         }
-    }
-
-    func apply() {
-        #if os(macOS)
-        guard needsApply else { return }
-        needsApply = false
-        switch appearance {
-        case .system:
-            NSApp.appearance = nil
-        case .light:
-            NSApp.appearance = NSAppearance(named: .aqua)
-        case .dark:
-            NSApp.appearance = NSAppearance(named: .darkAqua)
-        }
-        #endif
-    }
     }
 
     init() {
@@ -66,6 +44,8 @@ final class AppearanceManager {
 
     func apply() {
         #if os(macOS)
+            guard needsApply else { return }
+            needsApply = false
             switch appearance {
             case .system:
                 NSApp.appearance = nil
