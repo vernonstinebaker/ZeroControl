@@ -132,11 +132,37 @@ struct ZeroClawMetaInfo: Codable {
 
 struct SessionNewParams: Codable {
     let cwd: String?
+    let agentAlias: String?
+
+    init(cwd: String?, agentAlias: String? = "default") {
+        self.cwd = cwd
+        self.agentAlias = agentAlias
+    }
 }
 
 struct SessionNewResult: Codable {
     let sessionId: String
     let workspaceDir: String?
+
+    enum CodingKeys: String, CodingKey {
+        case sessionId = "sessionId"
+        case workspaceDir = "workspace_dir"
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        if let sid = try? container.decodeIfPresent(String.self, forKey: .sessionId), !sid.isEmpty {
+            sessionId = sid
+        } else {
+            let altContainer = try decoder.container(keyedBy: AltKeys.self)
+            sessionId = (try? altContainer.decode(String.self, forKey: .sessionId)) ?? ""
+        }
+        workspaceDir = try container.decodeIfPresent(String.self, forKey: .workspaceDir)
+    }
+
+    private enum AltKeys: String, CodingKey {
+        case sessionId = "session_id"
+    }
 }
 
 struct SessionPromptParams: Codable {

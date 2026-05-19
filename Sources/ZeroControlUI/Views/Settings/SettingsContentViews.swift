@@ -211,18 +211,28 @@ struct MCPSettingsContent: View {
 }
 
 struct AboutSettingsContent: View {
+    let viewModel: ChatViewModel
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-                Text("About")
+                Text("Settings")
                     .font(.title2).fontWeight(.semibold).padding(.top)
 
                 GlassSurface {
-                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
                         LabeledContent("Version", value: "0.2.0")
                         LabeledContent("Protocol", value: "ACP v1 (WebSocket)")
-                        LabeledContent("MCP", value: "Planned")
+                        LabeledContent("MCP", value: "Supported")
                         LabeledContent("Platform", value: "macOS 15+ / iOS 26+")
+                    }
+                }
+
+                GlassSurface {
+                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+                        Text("Appearance")
+                            .font(.headline)
+                        AppearancePicker(manager: viewModel.appearanceManager)
                     }
                 }
             }

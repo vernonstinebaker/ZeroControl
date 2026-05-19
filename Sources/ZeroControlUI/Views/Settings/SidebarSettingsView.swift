@@ -98,7 +98,7 @@ struct SidebarSettingsView: View {
         case .mcpServers:
             MCPSettingsContent(viewModel: viewModel)
         case .about:
-            AboutSettingsContent()
+            AboutSettingsContent(viewModel: viewModel)
         }
     }
 }

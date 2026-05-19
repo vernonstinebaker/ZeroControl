@@ -66,13 +66,26 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
 
+  ZeroControlIntegrationTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: Tests/ZeroControlIntegrationTests
+    dependencies:
+      - target: ZeroControlUI
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+
 schemes:
   ZeroControlMac:
     build:
       targets:
         ZeroControlMac: all
         ZeroControlUITests: [test]
+        ZeroControlIntegrationTests: [test]
     test:
       targets:
         - ZeroControlUITests
+        - ZeroControlIntegrationTests
       gatherCoverageData: true

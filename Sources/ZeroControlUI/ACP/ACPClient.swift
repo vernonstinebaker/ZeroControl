@@ -71,7 +71,7 @@ final class ACPClient: ACPClientProtocol {
         try await sendRequest(method: "initialize", params: String?.none)
     }
 
-    func createSession(cwd: String?) async throws -> SessionNewResult {
+    func createSession(cwd: String?, agentAlias: String? = "default") async throws -> SessionNewResult {
         try await sendRequest(method: "session/new", params: SessionNewParams(cwd: cwd))
     }
 
@@ -147,7 +147,14 @@ final class ACPClient: ACPClientProtocol {
         try await task?.send(.data(data))
 
         let responseData = try await receiveResponse()
-        return try JSONDecoder().decode(R.self, from: responseData)
+        guard
+            let dict = try JSONSerialization.jsonObject(with: responseData) as? [String: Any],
+            let result = dict["result"] else
+        {
+            throw ACPClientError.serverError("Invalid JSON-RPC response")
+        }
+        let resultData = try JSONSerialization.data(withJSONObject: result)
+        return try JSONDecoder().decode(R.self, from: resultData)
     }
 
     private func receiveResponse() async throws -> Data {

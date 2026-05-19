@@ -26,5 +26,6 @@ struct ZeroControlMacApp: App {
 
     init() {
         NSApplication.shared.setActivationPolicy(.accessory)
+        controller.viewModel.chatViewModel.appearanceManager.apply()
     }
 }

@@ -19,6 +19,7 @@ final class ChatViewModel {
     private var currentStreamTask: Task<Void, Error>?
     private var meta: ZeroClawMetaInfo?
 
+    let appearanceManager: AppearanceManager
     let mcpManager: MCPServerManager
     let serverManager: ServerManager
     let conversationStore: ConversationStore
@@ -36,6 +37,7 @@ final class ChatViewModel {
 
     init(client: some ACPClientProtocol) {
         self.client = client
+        appearanceManager = AppearanceManager()
         mcpManager = MCPServerManager()
         serverManager = ServerManager()
         conversationStore = ConversationStore()
@@ -101,7 +103,7 @@ final class ChatViewModel {
 
     func startSession(cwd: String? = nil) async {
         do {
-            let result = try await client.createSession(cwd: cwd)
+            let result = try await client.createSession(cwd: cwd, agentAlias: "default")
             sessionId = result.sessionId
             conversationStore.startNew(
                 title: "New Chat",

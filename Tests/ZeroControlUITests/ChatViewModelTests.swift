@@ -109,7 +109,7 @@ final class MockACPClient: ACPClientProtocol {
         initializeResult
     }
 
-    func createSession(cwd: String?) async throws -> SessionNewResult {
+    func createSession(cwd: String?, agentAlias: String?) async throws -> SessionNewResult {
         if shouldFailSession { throw ACPClientError.serverError("mock failure") }
         return SessionNewResult(sessionId: "mock-session", workspaceDir: cwd)
     }
