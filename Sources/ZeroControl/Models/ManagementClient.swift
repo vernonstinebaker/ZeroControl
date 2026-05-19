@@ -126,6 +126,26 @@ final class ManagementClient {
         return try await patchDecode("/api/cron/settings", body: data)
     }
 
+    // MARK: - Sessions
+
+    func listSessions() async throws -> [SessionInfo] {
+        let resp: SessionListResponse = try await get("/api/sessions")
+        return resp.sessions
+    }
+
+    func getSessionMessages(id: String) async throws -> [SessionMessage] {
+        let resp: SessionMessagesResponse = try await get("/api/sessions/\(id)/messages")
+        return resp.messages ?? []
+    }
+
+    func deleteSession(id: String) async throws {
+        _ = try await deleteData("/api/sessions/\(id)")
+    }
+
+    func abortSession(id: String) async throws {
+        _ = try await postData("/api/sessions/\(id)/abort", body: Data())
+    }
+
     // MARK: - Memory
 
     func listMemory(query: String? = nil, category: String? = nil, agent: String? = nil) async throws -> [MemoryEntry] {

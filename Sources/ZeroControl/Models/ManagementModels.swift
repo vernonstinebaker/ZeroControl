@@ -222,6 +222,66 @@ struct CronSettingsResponse: Codable {
     }
 }
 
+// MARK: - Session Models
+
+struct SessionInfo: Codable, Identifiable {
+    let sessionId: String
+    let sessionKey: String?
+    let createdAt: String?
+    let lastActivity: String?
+    let messageCount: Int?
+    let agentAlias: String?
+    let channelId: String?
+    let name: String?
+
+    var id: String { sessionId }
+
+    enum CodingKeys: String, CodingKey {
+        case name
+        case sessionId = "session_id"
+        case sessionKey = "session_key"
+        case createdAt = "created_at"
+        case lastActivity = "last_activity"
+        case messageCount = "message_count"
+        case agentAlias = "agent_alias"
+        case channelId = "channel_id"
+    }
+}
+
+struct SessionListResponse: Codable {
+    let sessions: [SessionInfo]
+}
+
+struct SessionMessagesResponse: Codable {
+    let sessionId: String?
+    let messages: [SessionMessage]?
+    let sessionPersistence: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case messages
+        case sessionId = "session_id"
+        case sessionPersistence = "session_persistence"
+    }
+}
+
+struct SessionMessage: Codable, Identifiable {
+    let id: String?
+    let role: String?
+    let content: String?
+    let timestamp: String?
+
+    var safeId: String { id ?? UUID().uuidString }
+}
+
+struct SessionDeleteResponse: Codable {
+    let status: String?
+    let deleted: Bool?
+}
+
+struct SessionAbortResponse: Codable {
+    let status: String?
+}
+
 // MARK: - Memory Models
 
 struct MemoryEntry: Codable, Identifiable {

@@ -326,6 +326,12 @@ struct ServerDetailView: View {
                             )) {
                                 Label("Memory", systemImage: "brain")
                             }
+                            NavigationLink(destination: SessionListView(
+                                server: server,
+                                authToken: token
+                            )) {
+                                Label("Sessions", systemImage: "rectangle.3.group")
+                            }
                             .buttonStyle(.bordered)
                         }
                     }

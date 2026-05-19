@@ -120,6 +120,41 @@ final class ManagementClientTests: XCTestCase {
         XCTAssertEqual(dict["value"] as? [String], ["git", "npm"])
     }
 
+    func testListSessions() async throws {
+        MockURLProtocol.responseData = """
+        {"sessions":[{"session_id":"s1","session_key":"gw_s1","created_at":"2026-01-01T00:00:00Z","last_activity":"2026-01-01T01:00:00Z","message_count":5,"agent_alias":"default"}]}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+
+        let sessions = try await client.listSessions()
+        XCTAssertEqual(sessions.count, 1)
+        XCTAssertEqual(sessions.first?.sessionId, "s1")
+        XCTAssertEqual(sessions.first?.agentAlias, "default")
+    }
+
+    func testDeleteSession() async throws {
+        MockURLProtocol.responseData = """
+        {"status":"ok","deleted":true}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+
+        try await client.deleteSession(id: "gw_s1")
+        let request = try XCTUnwrap(MockURLProtocol.lastRequest)
+        XCTAssertEqual(request.httpMethod, "DELETE")
+    }
+
+    func testAbortSession() async throws {
+        MockURLProtocol.responseData = """
+        {"status":"ok"}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+
+        try await client.abortSession(id: "gw_s1")
+        let request = try XCTUnwrap(MockURLProtocol.lastRequest)
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertTrue(request.url?.path.hasSuffix("/abort") ?? false)
+    }
+
     func testListMemory() async throws {
         MockURLProtocol.responseData = """
         {"entries":[{"id":"mem1","key":"test-key","content":"test content","category":"core","timestamp":"2026-01-01T00:00:00Z"}]}
