@@ -49,6 +49,15 @@ final class ChatViewModel {
         }
     }
 
+    func selectServer(_ server: ServerConnection) {
+        serverManager.selectServer(server.id)
+        serverURL = server.url
+        authToken = server.authToken
+        if !isConnected {
+            Task { await connect() }
+        }
+    }
+
     func pairAndConnect(code: String) async {
         guard !code.isEmpty else {
             connectionStatus = .error("Pairing code required")

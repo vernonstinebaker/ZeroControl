@@ -14,6 +14,7 @@ struct ZeroControlApp: App {
                     }
                 }
         }
+        .defaultSize(width: 900, height: 600)
         Settings {
             SidebarSettingsView(viewModel: chatVM)
         }
@@ -31,7 +32,7 @@ struct RootView: View {
     @State private var errorMessage = ""
 
     enum AppTab: String, CaseIterable {
-        case dashboard, chat, sessions, tools, settings
+        case dashboard, servers, sessions, tools, settings
         var label: String {
             rawValue.capitalized
         }
@@ -39,8 +40,8 @@ struct RootView: View {
         var icon: String {
             switch self {
             case .dashboard: "rectangle.grid.1x2"
-            case .chat: "bubble.left.and.bubble.right"
-            case .sessions: "list.bullet.rectangle"
+            case .servers: "network"
+            case .sessions: "bubble.left.and.bubble.right"
             case .tools: "hammer"
             case .settings: "gearshape"
             }
@@ -48,47 +49,30 @@ struct RootView: View {
     }
 
     var body: some View {
-        #if os(macOS)
-            NavigationSplitView {
-                List(selection: $selectedTab) {
-                    Section {
-                        ForEach(AppTab.allCases, id: \.rawValue) { tab in
-                            Label(tab.label, systemImage: tab.icon).tag(tab)
-                        }
-                    }
+        TabView(selection: $selectedTab) {
+            ForEach(AppTab.allCases, id: \.rawValue) { tab in
+                NavigationStack {
+                    tabContent(for: tab)
+                        .navigationTitle(tab.label)
+                    #if os(iOS)
+                        .navigationBarTitleDisplayMode(.inline)
+                    #endif
                 }
-                .listStyle(.sidebar)
-                .frame(minWidth: 180)
-                .background(.ultraThinMaterial)
-            } detail: {
-                tabContent(for: selectedTab)
-                    .frame(minWidth: 500, minHeight: 400)
+                .tabItem { Label(tab.label, systemImage: tab.icon) }
+                .tag(tab)
             }
-            .task { viewModel.loadConversations() }
-            .alert("Error", isPresented: $showError) {
-                Button("OK") { showError = false }
-            } message: {
-                Text(errorMessage)
-            }
-        #else
-            TabView(selection: $selectedTab) {
-                ForEach(AppTab.allCases, id: \.rawValue) { tab in
-                    NavigationStack {
-                        tabContent(for: tab)
-                            .navigationTitle(tab.label)
-                            .navigationBarTitleDisplayMode(.inline)
-                    }
-                    .tabItem { Label(tab.label, systemImage: tab.icon) }
-                    .tag(tab)
-                }
-            }
-            .tabViewStyle(.sidebarAdaptable)
-            .alert("Error", isPresented: $showError) {
-                Button("OK") { showError = false }
-            } message: {
-                Text(errorMessage)
-            }
+        }
+        #if os(iOS)
+        .tabViewStyle(.sidebarAdaptable)
         #endif
+        .alert("Error", isPresented: $showError) {
+            Button("OK") { showError = false }
+        } message: {
+            Text(errorMessage)
+        }
+        .task {
+            viewModel.loadConversations()
+        }
     }
 
     @ViewBuilder
@@ -96,8 +80,8 @@ struct RootView: View {
         switch tab {
         case .dashboard:
             DashboardView(viewModel: viewModel)
-        case .chat:
-            ChatTabView(viewModel: viewModel)
+        case .servers:
+            ServersListView(viewModel: viewModel)
         case .sessions:
             SessionsView(viewModel: viewModel)
         case .tools:
@@ -244,7 +228,155 @@ struct ActionButton: View {
     }
 }
 
-// MARK: - Chat
+// MARK: - Servers
+
+struct ServersListView: View {
+    let viewModel: ChatViewModel
+    @State private var selectedServerID: String?
+    @State private var showAddSheet = false
+    @State private var newName = ""
+    @State private var newURL = "http://localhost:42617"
+
+    var body: some View {
+        Group {
+            #if os(macOS)
+                NavigationSplitView {
+                    serverList.navigationSplitViewColumnWidth(min: 200, ideal: 240)
+                } detail: {
+                    if let s = viewModel.serverManager.servers.first(where: { $0.id == selectedServerID }) {
+                        ServerChatView(viewModel: viewModel, server: s)
+                    } else {
+                        ContentUnavailableView(
+                            "Select a Server",
+                            systemImage: "network",
+                            description: Text("Choose a server from the list to chat")
+                        )
+                    }
+                }
+            #else
+                if let s = viewModel.serverManager.servers.first(where: { $0.id == selectedServerID }) {
+                    ServerChatView(viewModel: viewModel, server: s)
+                        .toolbar { ToolbarItem(placement: .automatic) { Button("Back") { selectedServerID = nil } } }
+                } else {
+                    serverList
+                }
+            #endif
+        }
+        .sheet(isPresented: $showAddSheet) {
+            VStack(spacing: 16) {
+                Text("Add Server").font(.title2).padding(.top)
+                TextField("Display Name (optional)", text: $newName).textFieldStyle(.roundedBorder)
+                TextField("URL", text: $newURL).textFieldStyle(.roundedBorder)
+                HStack {
+                    Button("Cancel") { showAddSheet = false }.buttonStyle(.bordered)
+                    Button("Add") { viewModel.serverManager.add(ServerConnection(name: newName, url: newURL))
+                        showAddSheet = false
+                    }
+                    .buttonStyle(.borderedProminent).disabled(newURL.isEmpty)
+                }
+            }.padding().frame(width: 360)
+        }
+    }
+
+    private var serverList: some View {
+        List(selection: $selectedServerID) {
+            Section {
+                if viewModel.serverManager.servers.isEmpty {
+                    Text("No servers configured").font(.caption).foregroundStyle(.secondary)
+                }
+                ForEach(viewModel.serverManager.servers) { server in
+                    HStack(spacing: 10) {
+                        Circle().fill(serverDotColor(server)).frame(width: 10, height: 10)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(server.displayName.isEmpty ? server.url : server.displayName).font(.callout)
+                            Text(server.url).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                    .contentShape(Rectangle())
+                    .onTapGesture { selectServer(server) }
+                    .tag(server.id)
+                }
+                .onDelete { i in for idx in i {
+                    viewModel.serverManager.remove(viewModel.serverManager.servers[idx])
+                } }
+            } header: {
+                HStack {
+                    Text("Servers")
+                    Spacer()
+                    Button(action: { showAddSheet = true }) { Image(systemName: "plus") }.buttonStyle(.plain)
+                }
+            }
+        }
+        .listStyle(.sidebar)
+    }
+
+    private func selectServer(_ server: ServerConnection) {
+        viewModel.selectServer(server)
+        selectedServerID = server.id
+    }
+
+    private func serverDotColor(_ server: ServerConnection) -> Color {
+        if viewModel.serverManager.activeServerID == server.id, viewModel.isConnected { return .green }
+        if viewModel.serverManager.activeServerID == server.id { return .yellow }
+        return .gray
+    }
+}
+
+struct ServerChatView: View {
+    let viewModel: ChatViewModel
+    let server: ServerConnection
+    @State private var showModelPicker = false
+    @State private var showPermissionSheet = false
+    @State private var pairCode = ""
+    @State private var isPairing = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Circle().fill(viewModel.isConnected ? Color.green : Color.orange).frame(width: 8, height: 8)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(server.displayName).font(.callout).fontWeight(.medium)
+                    Text(viewModel.isConnected ? viewModel.displayModel : "Disconnected").font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+            }
+            .padding(.horizontal).padding(.vertical, 8).background(.thinMaterial)
+            Divider()
+            if viewModel.isConnected, viewModel.serverManager.activeServerID == server.id {
+                ChatView(viewModel: viewModel, showModelPicker: $showModelPicker)
+            } else {
+                VStack(spacing: 16) {
+                    Spacer()
+                    ContentUnavailableView(
+                        "Not Connected",
+                        systemImage: "network.slash",
+                        description: Text("Pair and connect to \(server.displayName)")
+                    )
+                    HStack {
+                        TextField("Pairing Code", text: $pairCode).textFieldStyle(.roundedBorder).frame(width: 140)
+                        Button("Pair & Connect") {
+                            isPairing = true
+                            viewModel.selectServer(server)
+                            Task { await viewModel.pairAndConnect(code: pairCode)
+                                isPairing = false
+                            }
+                        }.buttonStyle(.borderedProminent).disabled(pairCode.isEmpty || isPairing)
+                        if isPairing { ProgressView().scaleEffect(0.7) }
+                    }
+                    Text("zeroclaw gateway get-paircode --new").font(.caption2.monospaced()).foregroundStyle(.tertiary)
+                    Spacer()
+                }.padding()
+            }
+        }
+        .sheet(isPresented: $showModelPicker) { ModelPickerView(viewModel: viewModel.modelPicker) }
+        .sheet(isPresented: $showPermissionSheet) { PermissionApprovalSheet(viewModel: viewModel.permissionApproval) }
+        .onChange(of: viewModel.permissionApproval.pendingPermission != nil) { _, h in showPermissionSheet = h }
+    }
+}
+
+// MARK: - Chat (legacy)
 
 struct ChatTabView: View {
     let viewModel: ChatViewModel
