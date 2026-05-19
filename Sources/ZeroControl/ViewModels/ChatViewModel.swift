@@ -84,6 +84,7 @@ final class ChatViewModel {
     }
 
     func connect() async {
+        errorMessage = nil
         connectionStatus = .connecting
         if authToken == nil, let saved = UserDefaults.standard.string(forKey: "authToken_\(serverURL)") {
             authToken = saved
