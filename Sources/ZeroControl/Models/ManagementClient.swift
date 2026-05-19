@@ -4,10 +4,12 @@ import Foundation
 final class ManagementClient {
     private let baseURL: String
     private let token: String
+    private let session: URLSession
 
-    init(baseURL: String, token: String) {
+    init(baseURL: String, token: String, session: URLSession = .shared) {
         self.baseURL = baseURL.hasSuffix("/") ? String(baseURL.dropLast()) : baseURL
         self.token = token
+        self.session = session
     }
 
     func fetchHealth() async throws -> HealthResponse {
@@ -33,7 +35,7 @@ final class ManagementClient {
         }
         var request = URLRequest(url: url)
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
             let body = String(data: data, encoding: .utf8) ?? ""
             throw ManagementError.httpError((response as? HTTPURLResponse)?.statusCode ?? 0, body)
@@ -42,7 +44,7 @@ final class ManagementClient {
     }
 }
 
-enum ManagementError: Error, LocalizedError {
+enum ManagementError: Error, LocalizedError, Equatable {
     case invalidURL
     case invalidResponse
     case httpError(Int, String)
