@@ -10,14 +10,6 @@ struct ModelProviderListView: View {
         List {
             if isLoading {
                 Section { HStack { Spacer(); ProgressView(); Spacer() } }
-            } else if providers.isEmpty {
-                Section {
-                    ContentUnavailableView(
-                        "No Providers",
-                        systemImage: "cpu",
-                        description: Text("No model providers available in the catalog")
-                    )
-                }
             }
             ForEach(providers) { provider in
                 NavigationLink(destination: ProviderModelsView(provider: provider, server: server, authToken: authToken)) {
@@ -35,6 +27,15 @@ struct ModelProviderListView: View {
                         }
                     }
                 }
+            }
+        }
+        .overlay {
+            if !isLoading && providers.isEmpty {
+                ContentUnavailableView(
+                    "No Providers",
+                    systemImage: "cpu",
+                    description: Text("No model providers available in the catalog")
+                )
             }
         }
         .navigationTitle("Model Providers")
@@ -63,13 +64,14 @@ struct ProviderModelsView: View {
         List {
             if isLoading {
                 Section { HStack { Spacer(); ProgressView(); Spacer() } }
-            } else if models.isEmpty {
-                Section {
-                    ContentUnavailableView("No Models", systemImage: "cpu", description: Text("No models available for this provider"))
-                }
             }
             ForEach(models, id: \.self) { model in
                 Label(model, systemImage: "cpu").font(.caption.monospaced())
+            }
+        }
+        .overlay {
+            if !isLoading && models.isEmpty {
+                ContentUnavailableView("No Models", systemImage: "cpu", description: Text("No models available for this provider"))
             }
         }
         .navigationTitle(provider.displayName)

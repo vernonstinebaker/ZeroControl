@@ -112,4 +112,33 @@ final class AutonomyViewModelTests: XCTestCase {
         XCTAssertEqual(vm.config.maxActionsPerHour, 20)
         XCTAssertTrue(vm.config.allowedCommands.isEmpty)
     }
+
+    // MARK: - profilesMissing
+
+    func testLoadWith404SetsProfilesMissingAndStillLoads() async {
+        // All config paths return 404 → all optional fetches return nil.
+        // The VM must still reach isLoaded=true and set profilesMissing=true.
+        MockURLProtocol.responseData = "Not Found".data(using: .utf8)!
+        MockURLProtocol.statusCode = 404
+
+        let vm = AutonomyViewModel(client: client)
+        await vm.load()
+
+        XCTAssertTrue(vm.isLoaded, "isLoaded must be true even when profiles are missing")
+        XCTAssertTrue(vm.profilesMissing, "profilesMissing must be true when level returns 404")
+        XCTAssertNil(vm.errorMessage, "No error should be surfaced for missing optional profiles")
+    }
+
+    func testLoadWith200ProfileClearsMissingFlag() async {
+        MockURLProtocol.responseData = """
+        {"path":"risk_profiles.default.level","value":"supervised","warnings":[]}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+
+        let vm = AutonomyViewModel(client: client)
+        await vm.load()
+
+        XCTAssertTrue(vm.isLoaded)
+        XCTAssertFalse(vm.profilesMissing, "profilesMissing must be false when level is present")
+    }
 }

@@ -6,6 +6,12 @@ struct HealthResponse: Codable {
     let paired: Bool?
     let requirePairing: Bool?
     let runtime: RuntimeInfo?
+
+    enum CodingKeys: String, CodingKey {
+        case paired
+        case requirePairing = "require_pairing"
+        case runtime
+    }
 }
 
 struct RuntimeInfo: Codable {
@@ -30,11 +36,13 @@ struct StatusResponse: Codable {
     let config: String?
     let provider: String?
     let model: String?
+    let temperature: Double?
     let autonomy: String?
     let runtimeKind: String?
 
     enum CodingKeys: String, CodingKey {
-        case version, workspace, config, provider, model, autonomy
+        case version, workspace, config, model, temperature, autonomy
+        case provider = "model_provider"
         case runtimeKind = "runtime"
     }
 }
@@ -77,6 +85,7 @@ struct PropValue: @unchecked Sendable, Equatable {
 
 struct AgentConfig: Equatable {
     var primaryModel: String = ""
+    var provider: String = ""
     var temperature: Double = 1.0
     var maxToolIterations: Int = 25
     var messageTimeoutSecs: Int = 300

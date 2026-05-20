@@ -10,14 +10,6 @@ struct SessionListView: View {
         List {
             if isLoading {
                 Section { HStack { Spacer(); ProgressView(); Spacer() } }
-            } else if sessions.isEmpty {
-                Section {
-                    ContentUnavailableView(
-                        "No Sessions",
-                        systemImage: "rectangle.3.group",
-                        description: Text("No active or stored sessions found")
-                    )
-                }
             }
             ForEach(sessions) { session in
                 NavigationLink(destination: SessionTranscriptView(session: session, server: server, authToken: authToken)) {
@@ -47,6 +39,15 @@ struct SessionListView: View {
                     } label: { Label("Abort", systemImage: "stop") }
                     .tint(.orange)
                 }
+            }
+        }
+        .overlay {
+            if !isLoading && sessions.isEmpty {
+                ContentUnavailableView(
+                    "No Sessions",
+                    systemImage: "rectangle.3.group",
+                    description: Text("No active or stored sessions found")
+                )
             }
         }
         .navigationTitle("Sessions")
@@ -109,6 +110,11 @@ struct SessionTranscriptView: View {
                     }
                 }
                 .padding(.vertical, 4)
+            }
+        }
+        .overlay {
+            if !isLoading && messages.isEmpty {
+                ContentUnavailableView("No Messages", systemImage: "bubble.left", description: Text("This session has no messages"))
             }
         }
         .navigationTitle(session.name ?? "Transcript")

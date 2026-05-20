@@ -4,12 +4,20 @@ import Observation
 // MARK: - Config Property Paths
 
 enum ConfigPath {
-    static let primaryModel = "agents.defaults.model.primary"
-    static let temperature = "default_temperature"
-    static let maxToolIterations = "agent.max_tool_iterations"
-    static let messageTimeoutSecs = "agent.message_timeout_secs"
-    static let compactContext = "agent.compact_context"
-    static let compactionThreshold = "agent.compaction_max_source_chars"
+    // Agent-level paths (v0.8 hyphen-separated)
+    static let modelProvider        = "agents.default.model-provider"
+    static let maxToolIterations    = "agents.default.max-tool-iterations"
+    static let compactContext       = "agents.default.compact-context"
+    static let compactionThreshold  = "agents.default.agent.context-compression.source-max-chars"
+    static let messageTimeoutSecs   = "channels.message-timeout-secs"
+
+    // Provider-specific paths — require the provider alias (e.g. "anthropic.custom")
+    static func temperature(for provider: String) -> String {
+        "providers.models.\(provider).temperature"
+    }
+    static func model(for provider: String) -> String {
+        "providers.models.\(provider).model"
+    }
 }
 
 // MARK: - ViewModel
@@ -42,25 +50,27 @@ final class AgentConfigViewModel {
         defer { isLoading = false }
 
         do {
-            let modelVal = try await client.getConfigProperty(ConfigPath.primaryModel)
-            let tempVal = try await client.getConfigProperty(ConfigPath.temperature)
-            let iterVal = try await client.getConfigProperty(ConfigPath.maxToolIterations)
-            let timeoutVal = try await client.getConfigProperty(ConfigPath.messageTimeoutSecs)
-            let compactVal = try await client.getConfigProperty(ConfigPath.compactContext)
-            let thresholdVal = try await client.getConfigProperty(ConfigPath.compactionThreshold)
-            let reloadVal = try await client.checkReloadStatus()
+            async let iterVal      = client.getConfigProperty(ConfigPath.maxToolIterations)
+            async let timeoutVal   = client.getConfigProperty(ConfigPath.messageTimeoutSecs)
+            async let compactVal   = client.getConfigProperty(ConfigPath.compactContext)
+            async let thresholdVal = client.getConfigPropertyOptional(ConfigPath.compactionThreshold)
+            async let reloadVal    = client.checkReloadStatus()
+            async let statusResp   = client.getApiStatus()
+
+            let status = try? await statusResp
 
             var c = AgentConfig()
-            c.primaryModel = modelVal?.stringValue ?? ""
-            if let t = tempVal?.doubleValue { c.temperature = t }
-            else if let t = tempVal?.intValue { c.temperature = Double(t) }
-            c.maxToolIterations = iterVal?.intValue ?? 25
-            c.messageTimeoutSecs = timeoutVal?.intValue ?? 300
-            c.compactContext = compactVal?.boolValue ?? false
-            c.compactionThreshold = thresholdVal?.intValue ?? 8000
+            c.primaryModel = status?.model ?? ""
+            c.provider     = status?.provider ?? ""
+            c.temperature  = status?.temperature ?? 1.0
+
+            if let t = try await iterVal?.intValue { c.maxToolIterations = t }
+            if let t = try await timeoutVal?.intValue { c.messageTimeoutSecs = t }
+            c.compactContext      = try await compactVal?.boolValue ?? false
+            c.compactionThreshold = try await thresholdVal?.intValue ?? 8000
 
             config = c
-            pendingReload = reloadVal
+            pendingReload = try await reloadVal
             isLoaded = true
         } catch {
             errorMessage = error.localizedDescription
@@ -70,8 +80,12 @@ final class AgentConfigViewModel {
     // MARK: - Setters
 
     func setTemperature(_ value: Double) async {
+        guard !config.provider.isEmpty else {
+            errorMessage = "Provider unknown — load configuration first."
+            return
+        }
         await applyChange(
-            path: ConfigPath.temperature,
+            path: ConfigPath.temperature(for: config.provider),
             value: PropValue(value),
             hotReload: true,
             update: { $0.temperature = value },
@@ -81,8 +95,12 @@ final class AgentConfigViewModel {
 
     func setPrimaryModel(_ model: String) async {
         guard !model.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        guard !config.provider.isEmpty else {
+            errorMessage = "Provider unknown — load configuration first."
+            return
+        }
         await applyChange(
-            path: ConfigPath.primaryModel,
+            path: ConfigPath.model(for: config.provider),
             value: PropValue(model),
             hotReload: true,
             update: { $0.primaryModel = model },

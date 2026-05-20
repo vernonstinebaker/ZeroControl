@@ -35,7 +35,8 @@ final class CronJobViewModel {
     // MARK: - CRUD
 
     func create(name: String?, schedule: String, command: String?, prompt: String?,
-                agent: String, model: String?, jobType: String?) async {
+                agent: String, model: String?, jobType: String?,
+                deleteAfterRun: Bool? = nil, delivery: DeliveryConfig? = nil) async {
         isSaving = true
         errorMessage = nil
         confirmationMessage = nil
@@ -49,11 +50,11 @@ final class CronJobViewModel {
                 command: command,
                 jobType: jobType,
                 prompt: prompt,
-                delivery: nil,
+                delivery: delivery,
                 sessionTarget: nil,
                 model: model,
                 allowedTools: nil,
-                deleteAfterRun: nil
+                deleteAfterRun: deleteAfterRun
             )
             let job = try await client.createCronJob(body: body)
             jobs.append(job)

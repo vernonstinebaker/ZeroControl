@@ -14,10 +14,6 @@ struct LogListView: View {
         List {
             if isLoading && events.isEmpty {
                 Section { HStack { Spacer(); ProgressView(); Spacer() } }
-            } else if events.isEmpty {
-                Section {
-                    ContentUnavailableView("No Logs", systemImage: "text.alignleft", description: Text("No log events found"))
-                }
             }
             ForEach(Array(events.enumerated()), id: \.offset) { _, event in
                 VStack(alignment: .leading, spacing: 4) {
@@ -36,6 +32,11 @@ struct LogListView: View {
                             .background(.secondary.opacity(0.1), in: Capsule())
                     }
                 }
+            }
+        }
+        .overlay {
+            if !isLoading && events.isEmpty {
+                ContentUnavailableView("No Logs", systemImage: "text.alignleft", description: Text("No log events found"))
             }
         }
         .navigationTitle("Logs")

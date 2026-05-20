@@ -21,54 +21,85 @@ struct ZeroControlApp: App {
 
 // MARK: - Main
 
+// MARK: - Sidebar / tab selection
+
+/// Unified selection state — matches NullClawUI's SidebarSelection exactly.
+enum SidebarSelection: Hashable {
+    case chat
+    case servers
+}
+
+/// iPhone tab identifiers (Servers first, Chat second — NullClawUI order).
+enum AppTab: Hashable {
+    case servers
+    case chat
+}
+
 struct MainView: View {
     let viewModel: ChatViewModel
-    @State private var selectedTab: AppTab = .chat
-    @State private var showSettings = false
-
-    enum AppTab: CaseIterable { case chat, servers
-        var label: String {
-            switch self { case .servers: "Servers"
-            case .chat: "Chat" }
-        }
-
-        var icon: String {
-            switch self { case .servers: "network"
-            case .chat: "bubble.left.and.bubble.right" }
-        }
-    }
+    /// macOS NavigationSplitView sidebar selection.
+    @State private var sidebarSelection: SidebarSelection = .chat
+    /// iPhone TabView selection.
+    @State private var selectedTab: AppTab = .servers
 
     var body: some View {
         Group {
             #if os(macOS)
+                // iPad/macOS: two-column NavigationSplitView — Chat single entry + per-server Servers section.
+                // Matches NullClawUI MainTabView.ipadBody exactly.
                 NavigationSplitView {
-                    List(selection: $selectedTab) {
-                        ForEach(AppTab.allCases, id: \.label) { t in Label(t.label, systemImage: t.icon).tag(t) }
-                    }.listStyle(.sidebar).frame(minWidth: 180)
+                    List {
+                        Section {
+                            Button {
+                                sidebarSelection = .chat
+                            } label: {
+                                Label("Chat", systemImage: "bubble.left.and.bubble.right.fill")
+                            }
+                            .listRowBackground(sidebarSelection == .chat ? Color.accentColor.opacity(0.08) : nil)
+                        }
+                        Section("Servers") {
+                            ForEach(viewModel.serverManager.servers) { server in
+                                Button {
+                                    sidebarSelection = .servers
+                                } label: {
+                                    Label(server.displayName, systemImage: "server.rack")
+                                }
+                                .listRowBackground(sidebarSelection == .servers ? Color.accentColor.opacity(0.08) : nil)
+                            }
+                        }
+                    }
+                    .listStyle(.sidebar)
+                    .frame(minWidth: 180)
+                    .navigationTitle("ZeroControl")
                 } detail: {
-                    tabContent(for: selectedTab).frame(minWidth: 500, minHeight: 400)
+                    switch sidebarSelection {
+                    case .chat:
+                        ChatTabView(viewModel: viewModel)
+                            .frame(minWidth: 500, minHeight: 400)
+                    case .servers:
+                        NavigationStack {
+                            ServersView(viewModel: viewModel)
+                        }
+                        .frame(minWidth: 500, minHeight: 400)
+                    }
                 }
             #else
+                // iPhone: Servers (1st), Chat (2nd) — matches NullClawUI iphoneBody order.
                 TabView(selection: $selectedTab) {
-                    ForEach(AppTab.allCases, id: \.label) { t in
+                    Tab("Servers", systemImage: "server.rack", value: AppTab.servers) {
                         NavigationStack {
-                            tabContent(for: t).navigationTitle(t.label).navigationBarTitleDisplayMode(.inline)
+                            ServersView(viewModel: viewModel)
+                                .navigationTitle("Servers")
+                                .navigationBarTitleDisplayMode(.inline)
                         }
-                        .tabItem { Label(t.label, systemImage: t.icon) }.tag(t)
                     }
-                }.tabViewStyle(.sidebarAdaptable)
+                    Tab("Chat", systemImage: "bubble.left.and.bubble.right.fill", value: AppTab.chat) {
+                        ChatTabView(viewModel: viewModel)
+                    }
+                }
             #endif
         }
-        .sheet(isPresented: $showSettings) { SettingsSheet(viewModel: viewModel) }
         .task { viewModel.loadConversations() }
-    }
-
-    @ViewBuilder
-    private func tabContent(for tab: AppTab) -> some View {
-        switch tab {
-        case .servers: ServersView(viewModel: viewModel)
-        case .chat: ChatTabView(viewModel: viewModel)
-        }
     }
 }
 
@@ -534,7 +565,7 @@ struct ServerDetailView: View {
             }
 
             // ── Server Info ───────────────────────────────────────
-            if let token = managementToken {
+            if managementToken != nil {
                 Section("Server Info") {
                     if isLoadingInfo {
                         HStack { Spacer(); ProgressView(); Spacer() }
@@ -635,46 +666,9 @@ struct ServerDetailView: View {
             }
 
             // ── Actions ───────────────────────────────────────────
+            // NOTE: Chat server selection lives in the Chat tab's server picker (toolbar menu).
+            // "Chat Server" and "New Chat Session" rows are intentionally absent — matches NullClawUI.
             Section {
-                Button(action: {
-                    viewModel.selectServer(server)
-                    if !viewModel.isConnected { Task { await viewModel.connect() } }
-                }) {
-                    settingsRow(
-                        viewModel.serverManager.activeServerID == server.id
-                            ? "Chat Server" : "Connect Chat",
-                        icon: viewModel.serverManager.activeServerID == server.id
-                            ? "checkmark.circle.fill" : "circle",
-                        color: .green
-                    )
-                }
-                .buttonStyle(.plain)
-                .disabled(viewModel.serverManager.activeServerID == server.id)
-                .accessibilityLabel("Connect chat to this server")
-                if viewModel.serverManager.activeServerID == server.id, viewModel.isConnected {
-                    Button(role: .destructive) {
-                        Task { await viewModel.disconnect() }
-                    } label: {
-                        settingsRow("Disconnect", icon: "xmark.circle", color: .red)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Disconnect from server")
-                }
-                Button(action: {
-                    Task {
-                        await viewModel.startSession()
-                        viewModel.conversationStore.startNew(
-                            title: "Chat with \(server.displayName)",
-                            modelName: viewModel.displayModel,
-                            serverURL: server.url
-                        )
-                    }
-                }) {
-                    settingsRow("New Chat Session", icon: "plus.bubble", color: .blue)
-                }
-                .buttonStyle(.plain)
-                .disabled(!viewModel.isConnected || viewModel.serverManager.activeServerID != server.id)
-                .accessibilityLabel("Start new chat session")
                 Button(role: .destructive) {
                     showDeleteConfirmation = true
                 } label: {

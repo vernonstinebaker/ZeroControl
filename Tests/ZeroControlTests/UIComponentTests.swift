@@ -4,14 +4,6 @@ import SwiftUI
 
 @MainActor
 final class UIComponentTests: XCTestCase {
-    // MARK: - StatBadge
-
-    func testStatBadgeRendersLabelAndValue() {
-        let badge = StatBadge(label: "Model", value: "gpt-4")
-        let hostingVC = NSHostingController(rootView: badge)
-        XCTAssertNotNil(hostingVC.view)
-    }
-
     // MARK: - ServerConnection displayName
 
     func testServerCardDisplayName() {

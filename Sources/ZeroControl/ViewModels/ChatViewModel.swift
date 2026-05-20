@@ -23,6 +23,7 @@ final class ChatViewModel {
 
     let appearanceManager: AppearanceManager
     let serverManager: ServerManager
+    let serverStatusVM: ServerStatusViewModel
     let conversationStore: ConversationStore
     let modelPicker: ModelPickerViewModel
     let permissionApproval: PermissionApprovalViewModel
@@ -40,6 +41,7 @@ final class ChatViewModel {
         self.client = client
         appearanceManager = AppearanceManager()
         serverManager = ServerManager()
+        serverStatusVM = ServerStatusViewModel(serverManager: serverManager)
         conversationStore = ConversationStore()
         modelPicker = ModelPickerViewModel()
         permissionApproval = PermissionApprovalViewModel()
@@ -68,8 +70,9 @@ final class ChatViewModel {
     }
 
     func pairAndConnect(code: String) async {
+        // Empty code means the server has require_pairing: false — skip pairing and connect directly.
         guard !code.isEmpty else {
-            connectionStatus = .error("Pairing code required")
+            await connect()
             return
         }
         connectionStatus = .connecting
@@ -77,6 +80,11 @@ final class ChatViewModel {
             let token = try await client.pair(baseURL: serverURL, code: code)
             authToken = token
             UserDefaults.standard.set(token, forKey: "authToken_\(serverURL)")
+            // Keep server.authToken as source of truth so management works without
+            // an active chat connection (effectiveToken fallback in ServerDetailView).
+            if let activeID = serverManager.activeServerID {
+                serverManager.updateToken(id: activeID, token: token)
+            }
             let config = ACPConnectionConfig(url: serverURL, authToken: token)
             try await client.connect(to: config)
             let initResult = try await client.initialize()

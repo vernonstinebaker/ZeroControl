@@ -5,6 +5,7 @@ struct CronJobListView: View {
     let authToken: String
     @State private var viewModel: CronJobViewModel
     @State private var showAddSheet = false
+    @State private var editingJob: CronJob?
 
     init(server: ServerConnection, authToken: String) {
         self.server = server
@@ -15,15 +16,6 @@ struct CronJobListView: View {
 
     var body: some View {
         List {
-            if viewModel.jobs.isEmpty, !viewModel.isLoading {
-                Section {
-                    ContentUnavailableView(
-                        "No Cron Jobs",
-                        systemImage: "clock.badge.questionmark",
-                        description: Text("Tap + to schedule a recurring task")
-                    )
-                }
-            }
             ForEach(viewModel.jobs) { job in
                 NavigationLink(destination: CronJobDetailView(job: job, viewModel: viewModel)) {
                     CronJobRow(job: job)
@@ -34,6 +26,9 @@ struct CronJobListView: View {
                     } label: { Label("Delete", systemImage: "trash") }
                 }
                 .swipeActions(edge: .leading) {
+                    Button { editingJob = job } label: {
+                        Label("Edit", systemImage: "pencil")
+                    }.tint(.blue)
                     Button {
                         Task { await viewModel.runNow(id: job.id) }
                     } label: { Label("Run Now", systemImage: "play") }
@@ -53,15 +48,39 @@ struct CronJobListView: View {
         }
         .task { await viewModel.load() }
         .sheet(isPresented: $showAddSheet) {
-            AddCronJobSheet { name, schedule, prompt, command, jobType, model in
+            AddCronJobSheet { name, schedule, prompt, command, jobType, model, deleteAfterRun, delivery in
                 Task {
                     await viewModel.create(
                         name: name, schedule: schedule,
                         command: command, prompt: prompt,
-                        agent: "default", model: model, jobType: jobType
+                        agent: "default", model: model, jobType: jobType,
+                        deleteAfterRun: deleteAfterRun, delivery: delivery
                     )
                     showAddSheet = false
                 }
+            }
+        }
+        .sheet(item: $editingJob) { job in
+            EditCronJobSheet(job: job) { name, schedule, commandOrPrompt in
+                Task {
+                    await viewModel.update(
+                        id: job.id, agent: job.agentAlias,
+                        name: name.isEmpty ? nil : name,
+                        schedule: schedule.isEmpty ? nil : schedule,
+                        command: job.jobType != "agent" ? (commandOrPrompt.isEmpty ? nil : commandOrPrompt) : nil,
+                        prompt: job.jobType == "agent" ? (commandOrPrompt.isEmpty ? nil : commandOrPrompt) : nil
+                    )
+                    editingJob = nil
+                }
+            }
+        }
+        .overlay {
+            if !viewModel.isLoading && viewModel.jobs.isEmpty {
+                ContentUnavailableView(
+                    "No Cron Jobs",
+                    systemImage: "clock.badge.questionmark",
+                    description: Text("Tap + to schedule a recurring task")
+                )
             }
         }
         .overlay(alignment: .bottom) {
@@ -99,9 +118,34 @@ struct CronJobRow: View {
                 }
             }
             Spacer()
-            Text(job.jobType).font(.caption2).foregroundStyle(.secondary)
+            VStack(alignment: .trailing, spacing: 4) {
+                Text(job.jobType).font(.caption2).foregroundStyle(.secondary)
+                if let status = job.lastStatus {
+                    Image(systemName: statusIcon(status))
+                        .font(.caption2)
+                        .foregroundStyle(statusColor(status))
+                }
+            }
         }
         .padding(.vertical, 4)
+    }
+
+    private func statusIcon(_ status: String) -> String {
+        switch status.lowercased() {
+        case "success", "ok": return "checkmark.circle.fill"
+        case "failed", "error", "failure": return "xmark.circle.fill"
+        case "running": return "arrow.trianglehead.2.clockwise"
+        default: return "circle"
+        }
+    }
+
+    private func statusColor(_ status: String) -> Color {
+        switch status.lowercased() {
+        case "success", "ok": return .green
+        case "failed", "error", "failure": return .red
+        case "running": return .blue
+        default: return .secondary
+        }
     }
 }
 
@@ -109,7 +153,7 @@ struct CronJobRow: View {
 
 struct AddCronJobSheet: View {
     @Environment(\.dismiss) var dismiss
-    let onSave: (String?, String, String?, String?, String?, String?) -> Void
+    let onSave: (String?, String, String?, String?, String?, String?, Bool?, DeliveryConfig?) -> Void
 
     @State private var name = ""
     @State private var schedule = "0 * * * *"
@@ -117,6 +161,9 @@ struct AddCronJobSheet: View {
     @State private var command = ""
     @State private var jobType = "agent"
     @State private var model = ""
+    @State private var deleteAfterRun = false
+    @State private var deliveryChannel = ""
+    @State private var deliveryTo = ""
 
     var body: some View {
         NavigationStack {
@@ -139,7 +186,20 @@ struct AddCronJobSheet: View {
                         TextField("Shell command", text: $command)
                     }
                 }
-                Section("Advanced") {
+                Section("Delivery (optional)") {
+                    TextField("Channel (e.g. telegram)", text: $deliveryChannel)
+                        .autocorrectionDisabled()
+                        #if os(iOS)
+                        .textInputAutocapitalization(.never)
+                        #endif
+                    TextField("Recipient / chat ID", text: $deliveryTo)
+                        .autocorrectionDisabled()
+                        #if os(iOS)
+                        .textInputAutocapitalization(.never)
+                        #endif
+                }
+                Section("Options") {
+                    Toggle("Delete job after run", isOn: $deleteAfterRun)
                     TextField("Model override (optional)", text: $model)
                 }
             }
@@ -149,16 +209,75 @@ struct AddCronJobSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Add") {
+                        let delivery: DeliveryConfig? = deliveryChannel.isEmpty ? nil :
+                            DeliveryConfig(mode: nil, channel: deliveryChannel,
+                                          to: deliveryTo.isEmpty ? nil : deliveryTo,
+                                          threadId: nil, bestEffort: nil)
                         onSave(
                             name.isEmpty ? nil : name,
                             schedule,
                             jobType == "agent" ? prompt : nil,
                             jobType == "shell" ? command : nil,
                             jobType,
-                            model.isEmpty ? nil : model
+                            model.isEmpty ? nil : model,
+                            deleteAfterRun ? true : nil,
+                            delivery
                         )
                     }
                     .disabled(schedule.isEmpty || (jobType == "agent" && prompt.isEmpty) || (jobType == "shell" && command.isEmpty))
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+// MARK: - Edit Sheet
+
+struct EditCronJobSheet: View {
+    @Environment(\.dismiss) var dismiss
+    let job: CronJob
+    let onSave: (String, String, String) -> Void
+
+    @State private var name: String
+    @State private var schedule: String
+    @State private var commandOrPrompt: String
+
+    init(job: CronJob, onSave: @escaping (String, String, String) -> Void) {
+        self.job = job
+        self.onSave = onSave
+        _name = State(initialValue: job.name ?? "")
+        _schedule = State(initialValue: job.expression)
+        _commandOrPrompt = State(initialValue: job.prompt ?? job.command)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Identity") {
+                    TextField("Name (optional)", text: $name)
+                    TextField("Cron expression", text: $schedule)
+                        .font(.caption.monospaced())
+                }
+                Section(job.jobType == "agent" ? "Prompt" : "Command") {
+                    if job.jobType == "agent" {
+                        TextEditor(text: $commandOrPrompt).frame(minHeight: 80)
+                    } else {
+                        TextField("Shell command", text: $commandOrPrompt)
+                            .autocorrectionDisabled()
+                            #if os(iOS)
+                            .textInputAutocapitalization(.never)
+                            #endif
+                    }
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("Edit Cron Job")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { onSave(name, schedule, commandOrPrompt) }
+                        .disabled(schedule.isEmpty || commandOrPrompt.isEmpty)
                 }
             }
         }

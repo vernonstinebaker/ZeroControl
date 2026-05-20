@@ -12,14 +12,6 @@ struct MemoryListView: View {
         List {
             if isLoading {
                 Section { HStack { Spacer(); ProgressView(); Spacer() } }
-            } else if entries.isEmpty {
-                Section {
-                    ContentUnavailableView(
-                        "No Memory Entries",
-                        systemImage: "brain",
-                        description: Text("The agent has no stored memories")
-                    )
-                }
             }
             ForEach(entries) { entry in
                 VStack(alignment: .leading, spacing: 4) {
@@ -42,6 +34,15 @@ struct MemoryListView: View {
                         Task { await delete(entry) }
                     } label: { Label("Delete", systemImage: "trash") }
                 }
+            }
+        }
+        .overlay {
+            if !isLoading && entries.isEmpty {
+                ContentUnavailableView(
+                    "No Memory Entries",
+                    systemImage: "brain",
+                    description: Text("The agent has no stored memories")
+                )
             }
         }
         .navigationTitle("Memory")

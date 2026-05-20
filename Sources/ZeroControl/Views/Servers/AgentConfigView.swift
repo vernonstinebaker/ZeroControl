@@ -81,6 +81,12 @@ struct AgentConfigView: View {
 
     private var modelSection: some View {
         Section {
+            if !viewModel.config.provider.isEmpty {
+                LabeledContent("Provider") {
+                    Text(viewModel.config.provider)
+                        .foregroundStyle(.secondary)
+                }
+            }
             TextField("Primary model", text: $modelDraft)
                 .focused($modelFieldFocused)
                 .autocorrectionDisabled()

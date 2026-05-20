@@ -16,6 +16,10 @@ final class AutonomyViewModel {
     private(set) var isLoading = false
     private(set) var isSaving = false
     private(set) var isLoaded = false
+    /// True when the server has no `risk_profiles.default` / `runtime_profiles.default`
+    /// sections in its config. Editing is still allowed — the save may 404 if the
+    /// gateway itself rejects writes to absent HashMap keys.
+    private(set) var profilesMissing = false
     var errorMessage: String?
     var confirmationMessage: String?
 
@@ -36,18 +40,30 @@ final class AutonomyViewModel {
         defer { isLoading = false }
 
         do {
-            let levelVal = try await client.getConfigProperty(AutonomyPath.level)
-            let maxActionsVal = try await client.getConfigProperty(AutonomyPath.maxActionsPerHour)
-            let blockVal = try await client.getConfigProperty(AutonomyPath.blockHighRisk)
-            let approvalVal = try await client.getConfigProperty(AutonomyPath.requireApproval)
-            let commandsVal = try await client.getConfigProperty(AutonomyPath.allowedCommands)
+            // Fetch all paths in parallel; 404 (absent profile) returns nil — use defaults.
+            async let levelResult = client.getConfigPropertyOptional(AutonomyPath.level)
+            async let maxActionsResult = client.getConfigPropertyOptional(AutonomyPath.maxActionsPerHour)
+            async let blockResult = client.getConfigPropertyOptional(AutonomyPath.blockHighRisk)
+            async let approvalResult = client.getConfigPropertyOptional(AutonomyPath.requireApproval)
+            async let commandsResult = client.getConfigPropertyOptional(AutonomyPath.allowedCommands)
+
+            let rawLevel = try await levelResult
+            let rawMaxActions = try await maxActionsResult
+            let rawBlock = try await blockResult
+            let rawApproval = try await approvalResult
+            _ = try await commandsResult
 
             var c = AutonomyConfig()
-            c.level = levelVal?.stringValue ?? "supervised"
-            c.maxActionsPerHour = maxActionsVal?.intValue ?? 20
-            c.blockHighRiskCommands = blockVal?.boolValue ?? true
-            c.requireApprovalForMediumRisk = approvalVal?.boolValue ?? true
-            // allowedCommands is loaded but not parsed from PropValue (array)
+            c.level = rawLevel?.stringValue ?? "supervised"
+            c.maxActionsPerHour = rawMaxActions?.intValue ?? 20
+            c.blockHighRiskCommands = rawBlock?.boolValue ?? true
+            c.requireApprovalForMediumRisk = rawApproval?.boolValue ?? true
+            // allowedCommands not yet parsed from PropValue (array type)
+
+            // Surface a non-fatal warning when the risk/runtime profiles don't exist
+            // yet in this server's config (rawLevel nil = risk_profiles.default absent).
+            profilesMissing = rawLevel == nil
+
             config = c
             isLoaded = true
         } catch {

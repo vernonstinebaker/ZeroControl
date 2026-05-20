@@ -11,10 +11,6 @@ struct DeviceListView: View {
         List {
             if isLoading {
                 Section { HStack { Spacer(); ProgressView(); Spacer() } }
-            } else if devices.isEmpty {
-                Section {
-                    ContentUnavailableView("No Devices", systemImage: "ipad", description: Text("No paired devices found"))
-                }
             }
             ForEach(devices) { device in
                 VStack(alignment: .leading, spacing: 4) {
@@ -47,6 +43,11 @@ struct DeviceListView: View {
                 for i in indexSet {
                     deleteConfirm = devices[i]
                 }
+            }
+        }
+        .overlay {
+            if !isLoading && devices.isEmpty {
+                ContentUnavailableView("No Devices", systemImage: "ipad", description: Text("No paired devices found"))
             }
         }
         .navigationTitle("Devices")

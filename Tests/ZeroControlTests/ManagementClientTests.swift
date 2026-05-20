@@ -414,6 +414,38 @@ final class ManagementClientTests: XCTestCase {
         XCTAssertEqual(entries.count, 1)
     }
 
+    // MARK: - getConfigPropertyOptional
+
+    func testGetConfigPropertyOptionalReturnsNilOn404() async throws {
+        MockURLProtocol.responseData = "Not Found".data(using: .utf8)!
+        MockURLProtocol.statusCode = 404
+
+        let value = try await client.getConfigPropertyOptional("agents.defaults.model.primary")
+        XCTAssertNil(value, "Expected nil on 404 — path absent from config")
+    }
+
+    func testGetConfigPropertyOptionalThrowsOnNon404Error() async {
+        MockURLProtocol.responseData = "Server Error".data(using: .utf8)!
+        MockURLProtocol.statusCode = 500
+
+        do {
+            _ = try await client.getConfigPropertyOptional("some.path")
+            XCTFail("Expected error for 500 response")
+        } catch ManagementError.httpError(500, _) { /* expected */ }
+        catch { XCTFail("Wrong error type: \(error)") }
+    }
+
+    func testGetApiStatus() async throws {
+        MockURLProtocol.responseData = """
+        {"version":"0.8.0","model":"claude-3","model_provider":"anthropic","autonomy":"full","runtime":"default"}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+
+        let status = try await client.getApiStatus()
+        XCTAssertEqual(status.version, "0.8.0")
+        XCTAssertEqual(status.model, "claude-3")
+        XCTAssertEqual(status.provider, "anthropic")
+    }
 
 }
 
@@ -424,12 +456,18 @@ final class MockURLProtocol: URLProtocol {
     nonisolated(unsafe) static var statusCode = 200
     nonisolated(unsafe) static var lastRequest: URLRequest?
     nonisolated(unsafe) static var responseQueue: [Data] = []
+    /// Per-request status codes consumed in order; falls back to `statusCode` when empty.
+    nonisolated(unsafe) static var statusCodeQueue: [Int] = []
+    /// URL-substring → (responseData, statusCode). Checked before queue/responseData.
+    nonisolated(unsafe) static var requestHandlers: [String: (Data, Int)] = [:]
 
     static func reset() {
         responseData = Data()
         statusCode = 200
         lastRequest = nil
         responseQueue = []
+        statusCodeQueue = []
+        requestHandlers = [:]
     }
 
     override class func canInit(with request: URLRequest) -> Bool {
@@ -445,8 +483,24 @@ final class MockURLProtocol: URLProtocol {
         let captured = request
         Self.lastRequest = captured
 
-        if !Self.responseQueue.isEmpty {
-            Self.responseData = Self.responseQueue.removeFirst()
+        // Priority: requestHandlers (URL substring match) → queue → fallback.
+        var currentData: Data
+        var currentStatusCode: Int
+
+        if let urlString = captured.url?.absoluteString,
+           let (handlerData, handlerStatus) = Self.requestHandlers.first(where: { urlString.contains($0.key) }).map({ $0.value }) {
+            currentData = handlerData
+            currentStatusCode = handlerStatus
+        } else if !Self.responseQueue.isEmpty {
+            currentData = Self.responseQueue.removeFirst()
+            currentStatusCode = Self.statusCodeQueue.isEmpty
+                ? Self.statusCode
+                : Self.statusCodeQueue.removeFirst()
+        } else {
+            currentData = Self.responseData
+            currentStatusCode = Self.statusCodeQueue.isEmpty
+                ? Self.statusCode
+                : Self.statusCodeQueue.removeFirst()
         }
 
         if captured.httpBody == nil, let stream = captured.httpBodyStream {
@@ -468,12 +522,12 @@ final class MockURLProtocol: URLProtocol {
 
         let response = HTTPURLResponse(
             url: request.url!,
-            statusCode: Self.statusCode,
+            statusCode: currentStatusCode,
             httpVersion: nil,
             headerFields: nil
         )!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Self.responseData)
+        client?.urlProtocol(self, didLoad: currentData)
         client?.urlProtocolDidFinishLoading(self)
     }
 }

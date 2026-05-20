@@ -10,10 +10,6 @@ struct SkillBundleListView: View {
         List {
             if isLoading {
                 Section { HStack { Spacer(); ProgressView(); Spacer() } }
-            } else if bundles.isEmpty {
-                Section {
-                    ContentUnavailableView("No Skills", systemImage: "book", description: Text("No skill bundles found"))
-                }
             }
             ForEach(bundles) { bundle in
                 NavigationLink(destination: SkillListView(bundle: bundle, server: server, authToken: authToken)) {
@@ -22,6 +18,11 @@ struct SkillBundleListView: View {
                         Text(bundle.directory).font(.caption).foregroundStyle(.secondary)
                     }
                 }
+            }
+        }
+        .overlay {
+            if !isLoading && bundles.isEmpty {
+                ContentUnavailableView("No Skills", systemImage: "book", description: Text("No skill bundles found"))
             }
         }
         .navigationTitle("Skill Bundles")
@@ -51,10 +52,6 @@ struct SkillListView: View {
         List {
             if isLoading {
                 Section { HStack { Spacer(); ProgressView(); Spacer() } }
-            } else if skills.isEmpty {
-                Section {
-                    ContentUnavailableView("No Skills", systemImage: "book", description: Text("No skills in this bundle"))
-                }
             }
             ForEach(skills) { skill in
                 NavigationLink(destination: SkillDetailView(bundle: bundle.alias, skill: skill, server: server, authToken: authToken)) {
@@ -65,6 +62,11 @@ struct SkillListView: View {
                         }
                     }
                 }
+            }
+        }
+        .overlay {
+            if !isLoading && skills.isEmpty {
+                ContentUnavailableView("No Skills", systemImage: "book", description: Text("No skills in this bundle"))
             }
         }
         .navigationTitle(bundle.alias)

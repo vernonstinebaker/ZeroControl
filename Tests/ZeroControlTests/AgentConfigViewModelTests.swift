@@ -18,17 +18,12 @@ final class AgentConfigViewModelTests: XCTestCase {
     // MARK: - Load
 
     func testLoadSuccess() async {
-        MockURLProtocol.responseData = jsonData(["value": ["raw": "gpt-4"]])
+        // Single universal response satisfies all 8 parallel fetches non-deterministically:
+        // - getConfigProperty* → {"value": ...} → PropValue
+        // - checkReloadStatus → {"pending_reload": false}
+        // - getApiStatus → StatusResponse (all fields optional → all nil; uses try?)
+        MockURLProtocol.responseData = jsonData(["value": "gpt-4", "pending_reload": false])
         MockURLProtocol.statusCode = 200
-        MockURLProtocol.responseQueue = [
-            jsonData(["value": ["raw": "gpt-4"]]),
-            jsonData(["value": 0.7]),
-            jsonData(["value": 25]),
-            jsonData(["value": 300]),
-            jsonData(["value": false]),
-            jsonData(["value": 8000]),
-            jsonData(["pending_reload": false]),
-        ]
         await viewModel.load()
         XCTAssertTrue(viewModel.isLoaded)
     }
@@ -44,6 +39,9 @@ final class AgentConfigViewModelTests: XCTestCase {
     // MARK: - Setters
 
     func testSetTemperature() async {
+        // Provider must be known before the setter can build the dynamic config path.
+        await primeWithProvider()
+
         MockURLProtocol.responseData = jsonData(["message": "OK", "success": true, "reload_id": "r-1"])
         MockURLProtocol.statusCode = 200
 
@@ -53,6 +51,9 @@ final class AgentConfigViewModelTests: XCTestCase {
     }
 
     func testSetPrimaryModel() async {
+        // Provider must be known before the setter can build the dynamic config path.
+        await primeWithProvider()
+
         MockURLProtocol.responseData = jsonData(["message": "OK", "success": true, "reload_id": "r-1"])
         MockURLProtocol.statusCode = 200
 
@@ -94,6 +95,9 @@ final class AgentConfigViewModelTests: XCTestCase {
     // MARK: - Error Handling
 
     func testSetPropertyAPIError() async {
+        // Prime provider so the guard passes and we hit the actual HTTP error path.
+        await primeWithProvider()
+
         MockURLProtocol.responseData = jsonData(["error": "internal"])
         MockURLProtocol.statusCode = 500
 
@@ -106,7 +110,41 @@ final class AgentConfigViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.pendingReload)
     }
 
+    // MARK: - 404 on optional config path
+
+    func testLoadWith404CompactionThresholdStillSucceeds() async {
+        // The compactionThreshold path (source-max-chars) returns 404 on real v0.8 servers.
+        // getConfigPropertyOptional must return nil, and load must still succeed with the
+        // default value of 8000.
+        MockURLProtocol.requestHandlers["source-max-chars"] =
+            ("Not Found".data(using: .utf8)!, 404)
+        MockURLProtocol.responseData = jsonData(["value": 10, "pending_reload": false])
+        MockURLProtocol.statusCode = 200
+
+        await viewModel.load()
+
+        XCTAssertTrue(viewModel.isLoaded, "isLoaded must be true even when compactionThreshold returns 404")
+        XCTAssertEqual(viewModel.config.compactionThreshold, 8000, "compactionThreshold must use default 8000 when path is absent (404)")
+        XCTAssertNil(viewModel.errorMessage, "No error should be surfaced for missing optional config path")
+    }
+
     // MARK: - Helpers
+
+    /// Runs a full load() with a mocked /api/status response that advertises the given
+    /// provider alias.  After returning, config.provider is set and MockURLProtocol is
+    /// reset so the caller can install its own mock responses.
+    private func primeWithProvider(_ provider: String = "anthropic.custom") async {
+        MockURLProtocol.requestHandlers["/api/status"] = (
+            jsonData(["model_provider": provider, "model": "claude-3-5-sonnet-20241022", "temperature": 0.4]),
+            200
+        )
+        // All other parallel fetches (config props + reload status) fall through to
+        // the universal fallback below.
+        MockURLProtocol.responseData = jsonData(["value": 10, "pending_reload": false])
+        MockURLProtocol.statusCode = 200
+        await viewModel.load()
+        MockURLProtocol.reset()
+    }
 
     private func jsonData(_ value: Any) -> Data {
         try! JSONSerialization.data(withJSONObject: value)

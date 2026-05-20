@@ -25,6 +25,16 @@ struct AutonomyView: View {
                     }
                 }
             } else if viewModel.isLoaded {
+                if viewModel.profilesMissing {
+                    Section {
+                        Label(
+                            "Risk and runtime profiles are not configured on this server. Shown values are defaults. Saving may fail until profiles are added to the server's config.",
+                            systemImage: "exclamationmark.triangle"
+                        )
+                        .foregroundStyle(.orange)
+                        .font(.footnote)
+                    }
+                }
                 autonomyLevelSection
                 limitsSection
                 safetySection

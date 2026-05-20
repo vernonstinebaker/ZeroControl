@@ -6,19 +6,22 @@ struct ChannelStatusListView: View {
     @State private var channels: [ChannelInfo] = []
     @State private var isLoading = false
     @State private var errorMessage: String?
+    @State private var pendingReload = false
 
     var body: some View {
         List {
+            if pendingReload {
+                Section {
+                    Label(
+                        "Channel configuration changes require a gateway restart to take effect.",
+                        systemImage: "exclamationmark.triangle.fill"
+                    )
+                    .foregroundStyle(.orange)
+                    .font(.caption)
+                }
+            }
             if isLoading {
                 Section { HStack { Spacer(); ProgressView(); Spacer() } }
-            } else if channels.isEmpty {
-                Section {
-                    ContentUnavailableView(
-                        "No Channels",
-                        systemImage: "antenna.radiowaves.left.and.right",
-                        description: Text("No channels are configured on this server")
-                    )
-                }
             }
             ForEach(channels) { channel in
                 HStack(spacing: 12) {
@@ -37,6 +40,15 @@ struct ChannelStatusListView: View {
                 .padding(.vertical, 4)
             }
         }
+        .overlay {
+            if !isLoading && channels.isEmpty {
+                ContentUnavailableView(
+                    "No Channels",
+                    systemImage: "antenna.radiowaves.left.and.right",
+                    description: Text("No channels are configured on this server")
+                )
+            }
+        }
         .navigationTitle("Channels")
         .refreshable { await load() }
         .task { await load() }
@@ -47,7 +59,10 @@ struct ChannelStatusListView: View {
         errorMessage = nil
         do {
             let client = ManagementClient(baseURL: server.url, token: authToken)
-            channels = try await client.listChannels()
+            async let channelResult = client.listChannels()
+            async let reloadResult = client.checkReloadStatus()
+            channels = try await channelResult
+            pendingReload = (try? await reloadResult) ?? false
         } catch {
             errorMessage = error.localizedDescription
         }
