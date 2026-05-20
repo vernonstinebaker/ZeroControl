@@ -114,6 +114,7 @@ struct ChatView: View {
                             .fill(.quaternary)
                     )
                     .onSubmit { send() }
+                    .accessibilityLabel("Message input")
 
                 if viewModel.isStreaming {
                     Button(
@@ -125,6 +126,7 @@ struct ChatView: View {
                         }
                     )
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Stop streaming")
                 } else {
                     let isEmpty = inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     Button(
@@ -137,6 +139,7 @@ struct ChatView: View {
                     )
                     .buttonStyle(.plain)
                     .disabled(isEmpty)
+                    .accessibilityLabel("Send message")
                 }
             }
             .padding(DesignTokens.Spacing.md)

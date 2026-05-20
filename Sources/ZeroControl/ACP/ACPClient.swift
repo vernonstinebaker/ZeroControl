@@ -9,6 +9,10 @@ final class ACPClient: ACPClientProtocol {
     private var connected = false
     private var activeOnUpdate: ((SessionUpdate) -> Void)?
     private var responseContinuations: [String: CheckedContinuation<Data, Error>] = [:]
+    private var reconnectAttempt = 0
+    private(set) var isReconnecting = false
+
+    var onDisconnect: (@MainActor () async -> Void)?
 
     func pair(baseURL: String, code: String) async throws -> String {
         let cleanedURL = baseURL.hasSuffix("/") ? String(baseURL.dropLast()) : baseURL
@@ -64,6 +68,8 @@ final class ACPClient: ACPClientProtocol {
         task = wsTask
         wsTask.resume()
         connected = true
+        reconnectAttempt = 0
+        isReconnecting = false
         Task { await listenForMessages(wsTask) }
     }
 
@@ -189,8 +195,22 @@ final class ACPClient: ACPClientProtocol {
                 }
             } catch {
                 connected = false
+                isReconnecting = true
+                await onDisconnect?()
+                try? await Task.sleep(nanoseconds: backoffDelay())
+                reconnectAttempt += 1
+                if let config {
+                    try? await connect(to: config)
+                }
             }
         }
+    }
+
+    private func backoffDelay() -> UInt64 {
+        let base: UInt64 = 1_000_000_000
+        let max: UInt64 = 30_000_000_000
+        let delay = min(base << min(reconnectAttempt, 5), max)
+        return delay
     }
 
     private func handleMessage(_ data: Data) {

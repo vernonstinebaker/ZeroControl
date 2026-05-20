@@ -77,6 +77,7 @@ struct ServersView: View {
     let viewModel: ChatViewModel
     @State private var showAddSheet = false
     @State private var showDetail: ServerConnection?
+    @State private var discoveryModel = GatewayDiscoveryModel()
 
     var body: some View {
         NavigationStack {
@@ -100,27 +101,78 @@ struct ServersView: View {
             .toolbar {
                 ToolbarItem(placement: .automatic) {
                     Button(action: { showAddSheet = true }) { Image(systemName: "plus") }
+                        .accessibilityLabel("Add Server")
                 }
             }
         }
         .sheet(isPresented: $showAddSheet) {
-            VStack(spacing: 16) {
-                Text("Add Server").font(.title2).padding(.top)
-                TextField("Name (optional)", text: $newName).textFieldStyle(.roundedBorder)
-                TextField("URL", text: $newURL).textFieldStyle(.roundedBorder)
-                HStack {
-                    Button("Cancel") { showAddSheet = false }.buttonStyle(.bordered)
-                    Button("Add") { viewModel.serverManager.add(ServerConnection(name: newName, url: newURL))
-                        showAddSheet = false
-                    }
-                    .buttonStyle(.borderedProminent).disabled(newURL.isEmpty)
-                }
-            }.padding().frame(width: 360)
+            AddServerSheet(
+                viewModel: viewModel,
+                discoveryModel: discoveryModel,
+                showAddSheet: $showAddSheet
+            )
+            .onAppear { discoveryModel.start() }
+            .onDisappear { discoveryModel.stop() }
         }
     }
 
     @State private var newName = ""
     @State private var newURL = "http://localhost:42617"
+}
+
+// MARK: - Add Server Sheet
+
+struct AddServerSheet: View {
+    let viewModel: ChatViewModel
+    let discoveryModel: GatewayDiscoveryModel
+    @Binding var showAddSheet: Bool
+    @State private var name = ""
+    @State private var url = "http://localhost:42617"
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Text("Add Server").font(.title2).padding(.top)
+            TextField("Name (optional)", text: $name).textFieldStyle(.roundedBorder)
+                .accessibilityLabel("Server name")
+            TextField("URL", text: $url).textFieldStyle(.roundedBorder)
+                .accessibilityLabel("Server URL")
+
+            if !discoveryModel.discovered.isEmpty {
+                Section("Discovered on LAN") {
+                    ForEach(discoveryModel.discovered) { gw in
+                        HStack {
+                            Image(systemName: "dot.radiowaves.left.and.right").foregroundStyle(.green)
+                            Text(gw.name).font(.body)
+                            Spacer()
+                            Button("Use") {
+                                name = gw.name
+                                url = gw.url
+                            }
+                            .buttonStyle(.bordered)
+                            .accessibilityLabel("Use discovered server \(gw.name)")
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+            } else if discoveryModel.isScanning {
+                HStack { Spacer(); ProgressView("Scanning..."); Spacer() }.padding(.vertical, 8)
+            } else {
+                Text("No ZeroClaw instances found on LAN").font(.caption).foregroundStyle(.secondary)
+                    .padding(.vertical, 8)
+            }
+
+            HStack {
+                Button("Cancel") { showAddSheet = false }.buttonStyle(.bordered)
+                Button("Add") {
+                    viewModel.serverManager.add(ServerConnection(name: name, url: url))
+                    showAddSheet = false
+                }
+                .buttonStyle(.borderedProminent).disabled(url.isEmpty)
+            }
+            .padding(.bottom)
+        }
+        .padding().frame(width: 380)
+    }
 }
 
 struct ServerCard: View {
@@ -137,32 +189,38 @@ struct ServerCard: View {
     }
 
     var body: some View {
-        GlassCard {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(server.displayName).font(.headline)
-                        Text(server.url).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1)
+        Button(action: onTap) {
+            GlassCard {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(server.displayName).font(.headline)
+                            Text(server.url).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Spacer()
+                        Circle().fill(statusColor).frame(width: 10, height: 10)
+                            .symbolEffect(
+                                .pulse.wholeSymbol,
+                                options: .repeat(.periodic(delay: 2)),
+                                isActive: isActive && viewModel.isConnected
+                            )
                     }
-                    Spacer()
-                    Circle().fill(statusColor).frame(width: 10, height: 10)
-                        .symbolEffect(
-                            .pulse.wholeSymbol,
-                            options: .repeat(.periodic(delay: 2)),
-                            isActive: isActive && viewModel.isConnected
-                        )
-                }
-                if isActive {
-                    HStack(spacing: 16) {
-                        StatBadge(label: "Model", value: viewModel.displayModel)
-                        StatBadge(label: "Status", value: viewModel.isConnected ? "Connected" : "Offline")
-                        StatBadge(label: "Sessions", value: "\(viewModel.conversationStore.conversations.count)")
-                    }.font(.caption)
+                    if isActive {
+                        HStack(spacing: 16) {
+                            StatBadge(label: "Model", value: viewModel.displayModel)
+                            StatBadge(label: "Status",
+                                value: viewModel.isReconnecting ? "Reconnecting" :
+                                        viewModel.isConnected ? "Connected" : "Offline")
+                            StatBadge(label: "Sessions", value: "\(viewModel.conversationStore.conversations.count)")
+                        }.font(.caption)
+                    }
                 }
             }
         }
-        .contentShape(Rectangle())
-        .onTapGesture { onTap() }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(server.displayName) server")
+        .accessibilityHint("Tap to view server details and management")
+        .accessibilityAddTraits(.isButton)
         .contextMenu {
             Button { viewModel.selectServer(server) } label: { Label("Set Active", systemImage: "checkmark") }
             Divider()
@@ -229,6 +287,7 @@ struct ServerDetailView: View {
                                 .font(.caption.monospaced()).foregroundStyle(.secondary)
                             HStack {
                                 TextField("Code", text: $pairCode).textFieldStyle(.roundedBorder).frame(width: 140)
+                                    .accessibilityLabel("Pairing code")
                                 Button("Pair & Connect") {
                                     isPairing = true
                                     viewModel.selectServer(server)
@@ -236,6 +295,7 @@ struct ServerDetailView: View {
                                         isPairing = false
                                     }
                                 }.buttonStyle(.borderedProminent).disabled(pairCode.isEmpty || isPairing)
+                                .accessibilityHint("Pairs and connects to the ZeroClaw server")
                                 if isPairing { ProgressView().scaleEffect(0.7) }
                             }
                         }
@@ -353,12 +413,14 @@ struct ServerDetailView: View {
                             )
                         }
                         .buttonStyle(.bordered).disabled(viewModel.serverManager.activeServerID == server.id)
+                        .accessibilityLabel("Set as active server")
                         if viewModel.serverManager.activeServerID == server.id, viewModel.isConnected {
                             Button(role: .destructive) { Task { await viewModel.disconnect() } } label: { Label(
                                 "Disconnect",
                                 systemImage: "xmark.circle"
                             ) }
                             .buttonStyle(.bordered)
+                            .accessibilityLabel("Disconnect from server")
                         }
                         Button(action: {
                             Task {
@@ -373,6 +435,7 @@ struct ServerDetailView: View {
                             Label("New Chat Session", systemImage: "plus.bubble")
                         }.buttonStyle(.bordered)
                             .disabled(!viewModel.isConnected || viewModel.serverManager.activeServerID != server.id)
+                            .accessibilityLabel("Start new chat session")
                     }
                 }
             }.padding()
@@ -424,7 +487,8 @@ struct ChatTabView: View {
                     Button(action: { viewModel.clearMessages() }) { Label("Clear Chat", systemImage: "trash") }
                     Divider()
                     Button(action: { showSettings = true }) { Label("Settings", systemImage: "gearshape") }
-                } label: { Image(systemName: "ellipsis.circle") }
+                } label: { Image(systemName: "ellipsis.circle").accessibilityLabel("Chat menu") }
+                .accessibilityLabel("Chat options")
             }
         }
         .sheet(isPresented: $showModelPicker) { ModelPickerView(viewModel: viewModel.modelPicker) }

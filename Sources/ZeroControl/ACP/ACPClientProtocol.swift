@@ -15,4 +15,5 @@ protocol ACPClientProtocol: AnyObject {
     func stopSession(sessionId: String) async
     func respondToPermission(id: String, outcome: PermissionOutcome) async
     func disconnect() async
+    var isReconnecting: Bool { get }
 }

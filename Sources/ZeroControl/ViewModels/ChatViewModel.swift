@@ -16,6 +16,8 @@ final class ChatViewModel {
     var pairingCode: String = ""
 
     private let client: any ACPClientProtocol
+
+    var isReconnecting: Bool { client.isReconnecting }
     private var currentStreamTask: Task<Void, Error>?
     private var meta: ZeroClawMetaInfo?
 
@@ -42,6 +44,13 @@ final class ChatViewModel {
         modelPicker = ModelPickerViewModel()
         permissionApproval = PermissionApprovalViewModel()
         permissionApproval.configure(client: client)
+
+        if let acpClient = client as? ACPClient {
+            acpClient.onDisconnect = { [weak self] in
+                self?.connectionStatus = .error("Reconnecting...")
+                self?.isConnected = false
+            }
+        }
 
         if let firstServer = serverManager.activeServer {
             serverURL = firstServer.url
