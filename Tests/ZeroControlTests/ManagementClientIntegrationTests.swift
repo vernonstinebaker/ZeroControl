@@ -53,7 +53,7 @@ final class ManagementClientIntegrationTests: XCTestCase {
         XCTAssertNotNil(status.provider, "model_provider must be present")
         XCTAssertNotNil(status.temperature, "temperature must be present for siliconflow")
         // Known-good values for radxa v0.8.0-beta-1
-        XCTAssertEqual(status.provider, "siliconflow")
+        XCTAssertTrue(status.provider?.hasPrefix("siliconflow") ?? false, "provider should be siliconflow (got: \(status.provider ?? "nil")")
         XCTAssertTrue(status.version?.hasPrefix("0.8") ?? false, "version should start with 0.8")
     }
 

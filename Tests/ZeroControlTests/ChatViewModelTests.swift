@@ -48,12 +48,10 @@ final class ChatViewModelTests: XCTestCase {
     }
 
     func testPairAndConnectEmptyCode() async {
+        // Empty code means require_pairing: false — skip pairing, connect directly.
         await viewModel.pairAndConnect(code: "")
-        if case .error(let msg) = viewModel.connectionStatus {
-            XCTAssertEqual(msg, "Pairing code required")
-        } else {
-            XCTFail("Expected error status")
-        }
+        XCTAssertTrue(viewModel.isConnected)
+        XCTAssertEqual(viewModel.connectionStatus, .connected)
     }
 
     func testPairFailure() async {

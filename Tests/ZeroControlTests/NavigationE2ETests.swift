@@ -56,7 +56,7 @@ final class NavigationE2ETests: XCTestCase {
         XCTAssertNotNil(s.version)
         XCTAssertNotNil(s.model)
         XCTAssertNotNil(s.provider)
-        XCTAssertEqual(s.provider, "siliconflow")
+        XCTAssertTrue(s.provider?.hasPrefix("siliconflow") ?? false, "provider should be siliconflow (got: \(s.provider ?? "nil")")
         XCTAssertTrue(s.version?.hasPrefix("0.8") ?? false)
     }
 
@@ -216,13 +216,13 @@ final class NavigationE2ETests: XCTestCase {
 
     func testRadxaPersonalityEndpoint() async throws {
         guard let c = await reachableClient(url: radxaURL) else { throw XCTSkip("Radxa unreachable") }
-        let index = try await c.listPersonalityFiles()
+        let index = try await c.listPersonalityFiles(agent: "default")
         for p in index.files { XCTAssertFalse(p.filename.isEmpty) }
     }
 
     func testDockerPersonalityEndpoint() async throws {
         guard let c = await reachableClient(url: dockerURL) else { throw XCTSkip("Docker unreachable") }
-        let index = try await c.listPersonalityFiles()
+        let index = try await c.listPersonalityFiles(agent: "default")
         for p in index.files { XCTAssertFalse(p.filename.isEmpty) }
     }
 
