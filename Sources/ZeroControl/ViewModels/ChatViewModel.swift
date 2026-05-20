@@ -179,19 +179,19 @@ final class ChatViewModel {
         }
     }
 
-    func stop() {
+    func stop() async {
         currentStreamTask?.cancel()
         if let sessionId {
-            Task { await client.cancelPrompt(sessionId: sessionId) }
+            await client.cancelPrompt(sessionId: sessionId)
         }
         isStreaming = false
     }
 
-    func endSession() {
+    func endSession() async {
         if let sessionId {
-            Task { await client.stopSession(sessionId: sessionId) }
+            await client.stopSession(sessionId: sessionId)
         }
-        Task { await disconnect() }
+        await disconnect()
     }
 
     func disconnect() async {

@@ -65,4 +65,51 @@ final class AutonomyViewModelTests: XCTestCase {
 
         XCTAssertNotNil(vm.errorMessage)
     }
+
+    func testLoadLoadingState() async {
+        MockURLProtocol.responseData = """
+        {"path":"risk_profiles.default.level","value":"restricted","warnings":[]}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+
+        let vm = AutonomyViewModel(client: client)
+        XCTAssertFalse(vm.isLoading)
+        XCTAssertFalse(vm.isLoaded)
+
+        await vm.load()
+        XCTAssertFalse(vm.isLoading)
+        XCTAssertTrue(vm.isLoaded)
+    }
+
+    func testSetSafetyToggle() async throws {
+        MockURLProtocol.responseData = """
+        {"path":"risk_profiles.default.block_high_risk_commands","value":true,"warnings":[]}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+
+        let vm = AutonomyViewModel(client: client)
+        await vm.setBlockHighRiskCommands(true)
+        XCTAssertTrue(vm.config.blockHighRiskCommands)
+    }
+
+    func testMaxActionsPerHour() async throws {
+        MockURLProtocol.responseData = """
+        {"path":"runtime_profiles.default.max_actions_per_hour","value":50,"warnings":[]}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+
+        let vm = AutonomyViewModel(client: client)
+        XCTAssertEqual(vm.config.maxActionsPerHour, 20) // default
+        await vm.setMaxActionsPerHour(50)
+        XCTAssertEqual(vm.config.maxActionsPerHour, 50)
+    }
+
+    func testConfigDefaults() {
+        let vm = AutonomyViewModel(client: client)
+        XCTAssertEqual(vm.config.level, "supervised")
+        XCTAssertTrue(vm.config.blockHighRiskCommands)
+        XCTAssertTrue(vm.config.requireApprovalForMediumRisk)
+        XCTAssertEqual(vm.config.maxActionsPerHour, 20)
+        XCTAssertTrue(vm.config.allowedCommands.isEmpty)
+    }
 }

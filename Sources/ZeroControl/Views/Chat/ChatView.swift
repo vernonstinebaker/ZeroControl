@@ -118,7 +118,7 @@ struct ChatView: View {
 
                 if viewModel.isStreaming {
                     Button(
-                        action: { viewModel.stop() },
+                        action: { Task { await viewModel.stop() } },
                         label: {
                             Image(systemName: "stop.circle.fill")
                                 .font(.title2)

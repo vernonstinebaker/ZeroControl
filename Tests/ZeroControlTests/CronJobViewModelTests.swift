@@ -63,4 +63,51 @@ final class CronJobViewModelTests: XCTestCase {
         XCTAssertEqual(request.httpMethod, "POST")
         XCTAssertTrue(request.url?.path.hasSuffix("/run") ?? false)
     }
+
+    func testRunJobFailure() async {
+        MockURLProtocol.responseData = Data()
+        MockURLProtocol.statusCode = 500
+
+        let vm = CronJobViewModel(client: client)
+        await vm.runNow(id: "job1")
+        XCTAssertNotNil(vm.errorMessage)
+    }
+
+    func testDeleteJobFailure() async {
+        MockURLProtocol.responseData = Data()
+        MockURLProtocol.statusCode = 500
+
+        let vm = CronJobViewModel(client: client)
+        vm.jobs = [CronJob(id: "job1", name: "test", expression: "0 * * * *",
+                            command: "ls", prompt: nil, jobType: "shell", model: nil,
+                            agentAlias: "default", enabled: true,
+                            sessionTarget: nil, deleteAfterRun: false, delivery: nil,
+                            allowedTools: nil, createdAt: nil, nextRun: nil,
+                            lastRun: nil, lastStatus: nil, lastOutput: nil)]
+        await vm.delete(id: "job1")
+        XCTAssertNotNil(vm.errorMessage)
+        XCTAssertEqual(vm.jobs.count, 1) // job not removed on error
+    }
+
+    func testLoadFailure() async {
+        MockURLProtocol.responseData = Data()
+        MockURLProtocol.statusCode = 500
+
+        let vm = CronJobViewModel(client: client)
+        await vm.load()
+        XCTAssertTrue(vm.jobs.isEmpty)
+        XCTAssertNotNil(vm.errorMessage)
+    }
+
+    func testConfirmationMessageResets() async {
+        MockURLProtocol.responseData = """
+        {"jobs":[]}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+
+        let vm = CronJobViewModel(client: client)
+        vm.confirmationMessage = "old message"
+        await vm.load()
+        XCTAssertNil(vm.confirmationMessage)
+    }
 }

@@ -1,4 +1,4 @@
-# PLAN.md — ZeroControl Future Phases
+# PLAN.md — ZeroControl Future Phases (ALL COMPLETE)
 
 ## Architecture Philosophy
 
@@ -13,7 +13,7 @@ No MCP servers, providers, or tools are managed locally — they are configured 
 the ZeroClaw daemon and surfaced through the REST API.
 
 ---
-## Phase 4 — Agent Configuration (following NullClawUI AgentConfigView)
+## Phase 4 — Agent Configuration (following NullClawUI AgentConfigView) ✅
 
 **Goal**: Edit agent parameters (model, temperature, limits, compaction) via REST API.
 
@@ -41,7 +41,7 @@ func reloadConfig() async throws
 **Tests**: `AgentConfigViewModelTests` — fetch, set, reload, hot-reload detection.
 
 ---
-## Phase 5 — Autonomy & Safety (following NullClawUI AutonomyView)
+## Phase 5 — Autonomy & Safety (following NullClawUI AutonomyView) ✅
 
 **Goal**: Edit autonomy level, safety toggles, allowed commands.
 
@@ -66,7 +66,7 @@ func setAutonomyProperty(path: String, value: String) async throws
 **Tests**: `AutonomyViewModelTests` — load, save, validation.
 
 ---
-## Phase 6 — Cron Jobs (following NullClawUI CronJobListView)
+## Phase 6 — Cron Jobs (following NullClawUI CronJobListView) ✅
 
 **Goal**: Full CRUD for scheduled cron jobs.
 
@@ -111,7 +111,7 @@ func patchCronSettings(_ settings: CronSettingsPatch) async throws
 **Tests**: `CronJobViewModelTests` — full CRUD lifecycle, pause/resume, run-now.
 
 ---
-## Phase 7 — Channels (following NullClawUI ChannelStatusListView)
+## Phase 7 — Channels (following NullClawUI ChannelStatusListView) ✅
 
 **Goal**: View channel connection status, enable/disable channels.
 
@@ -136,7 +136,7 @@ func getChannelConfig(name: String) async throws -> ChannelConfig
 **Tests**: `ChannelStatusViewModelTests` — list, filter, status parsing.
 
 ---
-## Phase 8 — Memory (following NullClawUI memory endpoints)
+## Phase 8 — Memory (following NullClawUI memory endpoints) ✅
 
 **Goal**: View and search agent memory entries.
 
@@ -164,7 +164,7 @@ func searchMemory(query: String) async throws -> [MemoryEntry]
 **Tests**: `MemoryViewModelTests` — list, search, store, delete.
 
 ---
-## Phase 9 — Sessions (following NullClawUI session management)
+## Phase 9 — Sessions (following NullClawUI session management) ✅
 
 **Goal**: View and manage active sessions.
 
@@ -194,7 +194,7 @@ func abortSession(id: String) async throws
 **Tests**: `SessionViewModelTests` — list, delete, abort.
 
 ---
-## Phase 10 — Model & Provider Management
+## Phase 10 — Model & Provider Management ✅
 
 **Goal**: View and switch model providers, list available models.
 
@@ -218,7 +218,7 @@ func setModelProvider(alias: String, provider: String) async throws
 **Tests**: `ModelProviderViewModelTests` — list, switch, validate.
 
 ---
-## Phase 11 — Skills Management
+## Phase 11 — Skills Management ✅
 
 **Goal**: View and manage skills.
 
@@ -246,7 +246,7 @@ func deleteSkill(bundle: String, name: String, purge: Bool) async throws
 **Tests**: `SkillsViewModelTests` — list, read, edit, delete.
 
 ---
-## Phase 12 — Cost & Usage Tracking
+## Phase 12 — Cost & Usage Tracking ✅
 
 **Goal**: View cost breakdown and set spend limits.
 
@@ -272,7 +272,7 @@ func setCostLimit(type: String, amount: Double) async throws
 **Tests**: `CostViewModelTests` — summary, config, set limits.
 
 ---
-## Phase 13 — Doctor / Diagnostics
+## Phase 13 — Doctor / Diagnostics ✅
 
 **Goal**: Run diagnostics and display results.
 
@@ -295,7 +295,7 @@ func getComponentHealth() async throws -> HealthResponse
 **Tests**: `DoctorViewModelTests` — run, parse results.
 
 ---
-## Phase 14 — Personality Editor
+## Phase 14 — Personality Editor ✅
 
 **Goal**: Edit per-agent markdown personality files (SOUL.md, IDENTITY.md, etc.).
 
@@ -324,7 +324,7 @@ func renderTemplates(preset: String) async throws -> [PersonalityFile]
 **Tests**: `PersonalityViewModelTests` — list, read, write, conflict detection.
 
 ---
-## Phase 15 — Devices & Pairing Management
+## Phase 15 — Devices & Pairing Management ✅
 
 **Goal**: View paired devices, revoke access, rotate tokens.
 
@@ -349,7 +349,7 @@ func rotateDeviceToken(id: String) async throws
 **Tests**: `DevicesViewModelTests` — list, revoke, rotate.
 
 ---
-## Phase 16 — Bonjour / LAN Discovery
+## Phase 16 — Bonjour / LAN Discovery ✅
 
 **Goal**: Auto-discover ZeroClaw instances on the local network.
 
@@ -373,7 +373,7 @@ final class GatewayDiscoveryModel {
 **Tests**: `GatewayDiscoveryModelTests` — browse, discover, stop.
 
 ---
-## Phase 17 — Logs / Observability
+## Phase 17 — Logs / Observability ✅
 
 **Goal**: Query daemon JSONL logs with filtering.
 
@@ -398,7 +398,7 @@ func queryLogs(
 **Tests**: `LogsViewModelTests` — query, filter, pagination.
 
 ---
-## Phase 18 — Accessibility & Polish
+## Phase 18 — Accessibility & Polish ✅
 
 **Goal**: Production-quality accessibility, error handling, dark mode refinements.
 
@@ -415,7 +415,7 @@ func queryLogs(
 **Tests**: Accessibility audit via Accessibility Inspector. Dark mode snapshot tests.
 
 ---
-### File Map (post-completion)
+### File Map (current)
 
 ```
 Sources/ZeroControl/
@@ -432,83 +432,58 @@ Sources/ZeroControl/
     ServerManager.swift                  # Server profiles
     AppearanceManager.swift              # Light/dark/system
     ManagementClient.swift               # REST API client
-    ManagementModels.swift               # Response models
-    AgentConfig.swift                    # Agent config model [Phase 4]
-    CronJob.swift                        # Cron job models [Phase 6]
-    ChannelInfo.swift                    # Channel models [Phase 7]
-    MemoryEntry.swift                    # Memory models [Phase 8]
-    SessionInfo.swift                    # Session models [Phase 9]
-    ModelProvider.swift                  # Provider models [Phase 10]
-    SkillInfo.swift                      # Skill models [Phase 11]
-    CostSummary.swift                    # Cost models [Phase 12]
-    DiagnosticReport.swift               # Doctor models [Phase 13]
-    PersonalityFile.swift                # Personality models [Phase 14]
-    DeviceInfo.swift                     # Device models [Phase 15]
+    ManagementModels.swift               # All response models (consolidated)
+    GatewayDiscoveryModel.swift          # Bonjour LAN discovery [Phase 16]
   ViewModels/
     ChatViewModel.swift                  # Chat state machine
     AgentConfigViewModel.swift           # [Phase 4]
     AutonomyViewModel.swift              # [Phase 5]
     CronJobViewModel.swift               # [Phase 6]
-    ChannelStatusViewModel.swift         # [Phase 7]
-    MemoryViewModel.swift                # [Phase 8]
-    SessionViewModel.swift               # [Phase 9]
-    ModelProviderViewModel.swift         # [Phase 10]
-    SkillsViewModel.swift                # [Phase 11]
-    CostViewModel.swift                  # [Phase 12]
-    DoctorViewModel.swift                # [Phase 13]
-    PersonalityViewModel.swift           # [Phase 14]
-    DevicesViewModel.swift               # [Phase 15]
-    LogsViewModel.swift                  # [Phase 17]
   Views/
-    Chat/ChatView.swift                  # Streaming chat UI
-    Chat/PermissionApprovalSheet.swift   # Tool approval modal
+    Chat/
+      ChatView.swift                     # Streaming chat UI
+      PermissionApprovalSheet.swift      # Tool approval modal
     Components/
       SharedComponents.swift             # StatusBadge, GlassCard, etc.
       DesignTokens.swift                 # Spacing, radius, fonts
       ModelPickerView.swift              # Model selector
     Servers/
-      ServerCard.swift                   # [Phase 4] (extract from App.swift)
-      ServerDetailView.swift             # [Phase 4] (extract from App.swift)
-      AddServerSheet.swift               # [Phase 4]
       AgentConfigView.swift              # [Phase 4]
       AutonomyView.swift                 # [Phase 5]
       CronJobListView.swift              # [Phase 6]
       ChannelStatusListView.swift        # [Phase 7]
       MemoryListView.swift               # [Phase 8]
-      SessionsView.swift                 # [Phase 9]
-      ModelProviderView.swift            # [Phase 10]
-      SkillsListView.swift               # [Phase 11]
-      CostView.swift                     # [Phase 12]
+      SessionListView.swift              # [Phase 9]
+      ModelProviderListView.swift        # [Phase 10]
+      SkillBundleListView.swift          # [Phase 11]
+      CostSummaryView.swift              # [Phase 12]
       DoctorView.swift                   # [Phase 13]
-      PersonalityEditorView.swift        # [Phase 14]
-      DevicesView.swift                  # [Phase 15]
-      LogsView.swift                     # [Phase 17]
-    Settings/
-      SettingsSheet.swift                # Appearance + about
+      PersonalityView.swift              # [Phase 14]
+      DeviceListView.swift               # [Phase 15]
+      LogListView.swift                  # [Phase 17]
 ```
+
+Note: Management views use inline Observable state and ManagementClient directly
+— no separate ViewModel files. All response models live in ManagementModels.swift.
 
 ---
-### Commit Cadence
+
+### Commit Cadence (ALL COMPLETE)
 
 ```
-phase 4: AgentConfig — model, temperature, limits, compaction
-phase 5: Autonomy — level, safety toggles, allowed commands
-phase 6: Cron — full CRUD, run history
-phase 7: Channels — status list
-phase 8: Memory — list/search/delete
-phase 9: Sessions — list/transcript/delete/abort
-phase 10: Models & Providers — list/switch
-phase 11: Skills — list/read/edit/delete
-phase 12: Cost & Usage — summary, limits
-phase 13: Doctor — diagnostics
-phase 14: Personality — markdown file editor
-phase 15: Devices — paired device management
-phase 16: Bonjour Discovery — LAN auto-discovery
-phase 17: Logs — JSONL query
-phase 18: Accessibility & Polish
+phase 4:  AgentConfig — model, temperature, limits, compaction           ✅
+phase 5:  Autonomy — level, safety toggles, allowed commands             ✅
+phase 6:  Cron — full CRUD, run history                                  ✅
+phase 7:  Channels — status list                                         ✅
+phase 8:  Memory — list/search/delete                                    ✅
+phase 9:  Sessions — list/transcript/delete/abort                        ✅
+phase 10: Models & Providers — list/switch                               ✅
+phase 11: Skills — list/read/edit/delete                                 ✅
+phase 12: Cost & Usage — summary, limits                                 ✅
+phase 13: Doctor — diagnostics                                           ✅
+phase 14: Personality — markdown file editor                             ✅
+phase 15: Devices — paired device management                             ✅
+phase 16: Bonjour Discovery — LAN auto-discovery                         ✅
+phase 17: Logs — JSONL query                                             ✅
+phase 18: Accessibility & Polish                                         ✅
 ```
-
-Each phase should:
-1. Build cleanly (swiftformat --lint + swiftlint --strict + xcodebuild)
-2. Include unit tests for new ViewModels and ManagementClient methods
-3. Commit and push with the phase summary as the commit message

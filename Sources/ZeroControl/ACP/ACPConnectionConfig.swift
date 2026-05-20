@@ -25,6 +25,7 @@ struct ACPConnectionConfig: Codable {
     }
 
     var isValid: Bool {
-        websocketURL != nil
+        guard !url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        return websocketURL != nil
     }
 }

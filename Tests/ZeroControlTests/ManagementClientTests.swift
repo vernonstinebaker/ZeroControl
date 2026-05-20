@@ -314,6 +314,107 @@ final class ManagementClientTests: XCTestCase {
         XCTAssertEqual(logs.events?.count, 1)
         XCTAssertEqual(logs.atEnd, true)
     }
+
+    // MARK: - Edge Cases
+
+    func testEmptyResponse() async {
+        MockURLProtocol.responseData = Data()
+        MockURLProtocol.statusCode = 204
+        let jobs = (try? await client.listCronJobs()) ?? []
+        XCTAssertTrue(jobs.isEmpty)
+    }
+
+    func testMalformedJSON() async {
+        MockURLProtocol.responseData = "not json".data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+        do {
+            _ = try await client.fetchHealth()
+            XCTFail("Expected error")
+        } catch { /* expected */ }
+    }
+
+    func testNetworkError() async {
+        MockURLProtocol.responseData = Data()
+        MockURLProtocol.statusCode = 503
+        do {
+            _ = try await client.fetchHealth()
+            XCTFail("Expected error")
+        } catch let error as ManagementError {
+            if case let .httpError(code, _) = error { XCTAssertEqual(code, 503) }
+            else { XCTFail("Wrong type") }
+        } catch { XCTFail("Unexpected: \(error)") }
+    }
+
+    func testUnauthorized() async {
+        MockURLProtocol.responseData = "Unauthorized".data(using: .utf8)!
+        MockURLProtocol.statusCode = 401
+        do {
+            _ = try await client.fetchHealth()
+            XCTFail("Expected error")
+        } catch let error as ManagementError {
+            if case let .httpError(code, _) = error { XCTAssertEqual(code, 401) }
+            else { XCTFail("Wrong type") }
+        } catch { XCTFail("Unexpected: \(error)") }
+    }
+
+    func testDeleteDevice() async throws {
+        MockURLProtocol.responseData = """
+        {"message":"deleted","device_id":"d-1"}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+        let resp = try await client.deleteDevice(id: "d-1")
+        XCTAssertEqual(resp.message, "deleted")
+    }
+
+    func testRotateDeviceToken() async throws {
+        MockURLProtocol.responseData = """
+        {"device_id":"d-1","pairing_code":"new-code-123","message":"rotated"}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+        let resp = try await client.rotateDeviceToken(id: "d-1")
+        XCTAssertEqual(resp.pairingCode, "new-code-123")
+    }
+
+    func testWritePersonalityFile() async throws {
+        MockURLProtocol.responseData = """
+        {"bytes_written":13,"mtime_ms":1700000000000}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+        let resp = try await client.writePersonalityFile(filename: "test.md", content: "Hello World")
+        XCTAssertEqual(resp.bytesWritten, 13)
+    }
+
+    func testUpdateSkill() async throws {
+        MockURLProtocol.responseData = Data()
+        MockURLProtocol.statusCode = 204
+        let body = SkillPutBody(frontmatter: SkillFrontmatter(name: "test", description: "desc", license: nil, author: nil, version: nil, category: nil), body: "# Updated")
+        do {
+            try await client.updateSkill(bundle: "builtin", name: "test", body: body)
+        } catch {
+            XCTFail("Should not throw on 204")
+        }
+    }
+
+    func testDeleteSkill() async throws {
+        MockURLProtocol.responseData = Data()
+        MockURLProtocol.statusCode = 204
+        do {
+            try await client.deleteSkill(bundle: "builtin", name: "test")
+        } catch {
+            XCTFail("Should not throw on 204")
+        }
+    }
+
+    func testListMemoryWithQuery() async throws {
+        MockURLProtocol.responseData = """
+        {"entries":[{"id":"mem-1","key":"mem-1","content":"test"}],"count":1}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+        let entries = try await client.listMemory(query: "test", category: "notes")
+        XCTAssertEqual(entries.count, 1)
+    }
+
+
 }
 
 // MARK: - MockURLProtocol
@@ -322,11 +423,13 @@ final class MockURLProtocol: URLProtocol {
     nonisolated(unsafe) static var responseData = Data()
     nonisolated(unsafe) static var statusCode = 200
     nonisolated(unsafe) static var lastRequest: URLRequest?
+    nonisolated(unsafe) static var responseQueue: [Data] = []
 
     static func reset() {
         responseData = Data()
         statusCode = 200
         lastRequest = nil
+        responseQueue = []
     }
 
     override class func canInit(with request: URLRequest) -> Bool {
@@ -342,7 +445,10 @@ final class MockURLProtocol: URLProtocol {
         let captured = request
         Self.lastRequest = captured
 
-        // Reconstruct httpBody from httpBodyStream if needed
+        if !Self.responseQueue.isEmpty {
+            Self.responseData = Self.responseQueue.removeFirst()
+        }
+
         if captured.httpBody == nil, let stream = captured.httpBodyStream {
             stream.open()
             defer { stream.close() }
