@@ -148,6 +148,20 @@ final class AgentConfigViewModel {
         )
     }
 
+    func reload() async {
+        isSaving = true
+        errorMessage = nil
+        confirmationMessage = nil
+        defer { isSaving = false }
+        do {
+            let resp = try await client.triggerReload()
+            pendingReload = false
+            confirmationMessage = resp.message
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     // MARK: - Private
 
     private func applyChange(

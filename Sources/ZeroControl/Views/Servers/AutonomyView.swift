@@ -41,6 +41,17 @@ struct AutonomyView: View {
                 allowedCommandsSection
             }
 
+            if viewModel.pendingReload {
+                Section {
+                    Label("Some changes require a daemon reload to take effect.", systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange).font(.caption2)
+                    Button("Reload Daemon") {
+                        Task { await viewModel.reload() }
+                    }
+                    .disabled(viewModel.isSaving)
+                }
+            }
+
             if let msg = viewModel.confirmationMessage {
                 Section {
                     Label(msg, systemImage: "checkmark.circle.fill")

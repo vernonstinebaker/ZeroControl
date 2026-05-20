@@ -46,7 +46,6 @@ struct SkillListView: View {
     let authToken: String
     @State private var skills: [SkillSummary] = []
     @State private var isLoading = false
-    @State private var selectedSkill: SkillDetail?
 
     var body: some View {
         List {
@@ -62,6 +61,11 @@ struct SkillListView: View {
                         }
                     }
                 }
+                .swipeActions(edge: .trailing) {
+                    Button(role: .destructive) {
+                        Task { await deleteSkill(skill) }
+                    } label: { Label("Delete", systemImage: "trash") }
+                }
             }
         }
         .overlay {
@@ -70,12 +74,21 @@ struct SkillListView: View {
             }
         }
         .navigationTitle(bundle.alias)
-        .task {
-            isLoading = true
-            let client = ManagementClient(baseURL: server.url, token: authToken)
-            skills = (try? await client.listSkills(bundle: bundle.alias)) ?? []
-            isLoading = false
-        }
+        .refreshable { await loadSkills() }
+        .task { await loadSkills() }
+    }
+
+    private func loadSkills() async {
+        isLoading = true
+        let client = ManagementClient(baseURL: server.url, token: authToken)
+        skills = (try? await client.listSkills(bundle: bundle.alias)) ?? []
+        isLoading = false
+    }
+
+    private func deleteSkill(_ skill: SkillSummary) async {
+        let client = ManagementClient(baseURL: server.url, token: authToken)
+        try? await client.deleteSkill(bundle: bundle.alias, name: skill.name)
+        skills.removeAll { $0.id == skill.id }
     }
 }
 

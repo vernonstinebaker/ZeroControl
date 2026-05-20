@@ -20,6 +20,7 @@ final class AutonomyViewModel {
     /// sections in its config. Editing is still allowed — the save may 404 if the
     /// gateway itself rejects writes to absent HashMap keys.
     private(set) var profilesMissing = false
+    var pendingReload = false
     var errorMessage: String?
     var confirmationMessage: String?
 
@@ -118,7 +119,22 @@ final class AutonomyViewModel {
         do {
             try await client.setConfigArrayProperty(path: AutonomyPath.allowedCommands, values: commands)
             config.allowedCommands = commands
+            pendingReload = true
             confirmationMessage = "Allowed commands list updated. Restart daemon to apply."
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func reload() async {
+        isSaving = true
+        errorMessage = nil
+        confirmationMessage = nil
+        defer { isSaving = false }
+        do {
+            let resp = try await client.triggerReload()
+            pendingReload = false
+            confirmationMessage = resp.message
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -140,6 +156,7 @@ final class AutonomyViewModel {
         do {
             try await client.setConfigProperty(path: path, value: value)
             update(&config)
+            pendingReload = true
             confirmationMessage = confirmation
         } catch {
             errorMessage = error.localizedDescription

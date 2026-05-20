@@ -7,6 +7,7 @@ struct MemoryListView: View {
     @State private var isLoading = false
     @State private var searchText = ""
     @State private var errorMessage: String?
+    @State private var showAddSheet = false
 
     var body: some View {
         List {
@@ -50,6 +51,21 @@ struct MemoryListView: View {
         .onSubmit(of: .search) { Task { await load() } }
         .refreshable { await load() }
         .task { await load() }
+        .toolbar {
+            ToolbarItem(placement: .automatic) {
+                Button { showAddSheet = true } label: { Image(systemName: "plus") }
+            }
+        }
+        .sheet(isPresented: $showAddSheet) {
+            AddMemorySheet { key, content, category in
+                Task {
+                    let client = ManagementClient(baseURL: server.url, token: authToken)
+                    try? await client.storeMemory(key: key, content: content, category: category.isEmpty ? nil : category, agent: nil)
+                    showAddSheet = false
+                    await load()
+                }
+            }
+        }
     }
 
     private func load() async {
@@ -68,5 +84,48 @@ struct MemoryListView: View {
         let client = ManagementClient(baseURL: server.url, token: authToken)
         try? await client.deleteMemory(key: entry.key)
         entries.removeAll { $0.id == entry.id }
+    }
+}
+
+// MARK: - Add Memory Sheet
+
+struct AddMemorySheet: View {
+    @Environment(\.dismiss) var dismiss
+    let onSave: (String, String, String) -> Void
+
+    @State private var key = ""
+    @State private var content = ""
+    @State private var category = ""
+
+    var canSave: Bool { !key.trimmingCharacters(in: .whitespaces).isEmpty && !content.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Key") {
+                    TextField("Unique key", text: $key)
+                        .autocorrectionDisabled()
+                }
+                Section("Content") {
+                    TextEditor(text: $content)
+                        .frame(minHeight: 80)
+                }
+                Section("Category (optional)") {
+                    TextField("e.g. fact, preference", text: $category)
+                        .autocorrectionDisabled()
+                }
+            }
+            .navigationTitle("Add Memory")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { onSave(key.trimmingCharacters(in: .whitespaces), content, category) }
+                        .disabled(!canSave)
+                }
+            }
+        }
     }
 }

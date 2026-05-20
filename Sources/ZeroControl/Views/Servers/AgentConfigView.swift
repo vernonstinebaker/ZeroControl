@@ -37,6 +37,10 @@ struct AgentConfigView: View {
                 Section {
                     Label("Some changes require a daemon reload to take effect.", systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange).font(.caption2)
+                    Button("Reload Daemon") {
+                        Task { await viewModel.reload() }
+                    }
+                    .disabled(viewModel.isSaving)
                 }
             }
 
