@@ -125,6 +125,26 @@ struct CopyButton: View {
     }
 }
 
+// MARK: - SettingsIcon
+
+/// iOS Settings–style colored rounded icon pill for management list rows.
+struct SettingsIcon: View {
+    let systemImage: String
+    let color: Color
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(color)
+                .frame(width: 30, height: 30)
+            Image(systemName: systemImage)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(.white)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 // MARK: - TypingIndicator
 
 struct TypingIndicatorView: View {

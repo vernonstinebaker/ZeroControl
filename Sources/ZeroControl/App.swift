@@ -261,186 +261,196 @@ struct ServerDetailView: View {
     @State private var isLoadingInfo = false
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 20) {
-                GlassCard {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(server.displayName).font(.title3).fontWeight(.semibold)
-                                Text(server.url).font(.caption.monospaced()).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Circle().fill(statusColor).frame(width: 12, height: 12)
-                        }
-                        if viewModel.serverManager.activeServerID == server.id, viewModel.isConnected {
-                            LabeledContent("Model", value: viewModel.displayModel).font(.callout)
-                        }
+        Form {
+            // ── Server Header ─────────────────────────────────────
+            Section {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(server.displayName)
+                            .font(.title3)
+                            .fontWeight(.semibold)
+                        Text(server.url)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
                     }
+                    Spacer()
+                    Circle()
+                        .fill(statusColor)
+                        .frame(width: 12, height: 12)
                 }
-
-                if !viewModel.isConnected || viewModel.serverManager.activeServerID != server.id {
-                    GlassCard {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("Pairing").font(.headline)
-                            Text("Run: zeroclaw gateway get-paircode --new")
-                                .font(.caption.monospaced()).foregroundStyle(.secondary)
-                            HStack {
-                                TextField("Code", text: $pairCode).textFieldStyle(.roundedBorder).frame(width: 140)
-                                    .accessibilityLabel("Pairing code")
-                                Button("Pair & Connect") {
-                                    isPairing = true
-                                    viewModel.selectServer(server)
-                                    Task { await viewModel.pairAndConnect(code: pairCode)
-                                        isPairing = false
-                                    }
-                                }.buttonStyle(.borderedProminent).disabled(pairCode.isEmpty || isPairing)
-                                .accessibilityHint("Pairs and connects to the ZeroClaw server")
-                                if isPairing { ProgressView().scaleEffect(0.7) }
-                            }
-                        }
-                    }
+                if viewModel.serverManager.activeServerID == server.id, viewModel.isConnected {
+                    LabeledContent("Model", value: viewModel.displayModel).font(.callout)
                 }
+            }
 
-                if viewModel.isConnected, let token = viewModel.authToken {
-                    GlassCard {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("Server Info").font(.headline)
-                            if isLoadingInfo {
-                                HStack { Spacer()
-                                    ProgressView("Loading...")
-                                    Spacer()
-                                }
-                            } else {
-                                ForEach(configSummary.sorted(by: { $0.key < $1.key }), id: \.key) { key, value in
-                                    LabeledContent(key, value: value).font(.callout)
-                                }
-                                if let runtime = health?.runtime?.components {
-                                    ForEach(runtime.sorted(by: { $0.key < $1.key }), id: \.key) { name, comp in
-                                        HStack {
-                                            Circle().fill(comp.status == "ok" ? Color.green : Color.red).frame(
-                                                width: 6,
-                                                height: 6
-                                            )
-                                            Text(name).font(.caption)
-                                            Spacer()
-                                            Text(comp.status ?? "unknown").font(.caption2).foregroundStyle(.secondary)
-                                        }
-                                    }
-                                }
-                                if configSummary.isEmpty, health?.runtime?.components == nil {
-                                    Text("No data available").font(.caption).foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                    }
-                    .task {
-                        isLoadingInfo = true
-                        let mgmt = ManagementClient(baseURL: server.url, token: token)
-                        if let h = try? await mgmt.fetchHealth() { health = h }
-                        if let s = try? await mgmt.fetchStatus() as? [String: [String: Any]] {
-                            // Extract top-level config keys
-                            for (key, value) in s {
-                                if let str = value as? String { configSummary[key] = str }
-                                else if
-                                    let dict = value as? [String: Any],
-                                    let name = dict["name"] as? String ??
-                                    dict["model"] as? String { configSummary[key] = name }
-                            }
-                        }
-                        isLoadingInfo = false
-                    }
-                }
-
-                if viewModel.isConnected, let token = viewModel.authToken {
-                    GlassCard {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Management").font(.headline)
-                            NavigationLink(destination: AgentConfigView(server: server, authToken: token)) {
-                                Label("Agent Configuration", systemImage: "slider.horizontal.3")
-                            }
-                            NavigationLink(destination: AutonomyView(server: server, authToken: token)) {
-                                Label("Autonomy & Safety", systemImage: "shield")
-                            }
-                            NavigationLink(destination: CronJobListView(server: server, authToken: token)) {
-                                Label("Cron Jobs", systemImage: "clock.arrow.2.circlepath")
-                            }
-                            NavigationLink(destination: ChannelStatusListView(server: server, authToken: token)) {
-                                Label("Channels", systemImage: "antenna.radiowaves.left.and.right")
-                            }
-                            NavigationLink(destination: MemoryListView(server: server, authToken: token)) {
-                                Label("Memory", systemImage: "brain")
-                            }
-                            NavigationLink(destination: SessionListView(server: server, authToken: token)) {
-                                Label("Sessions", systemImage: "rectangle.3.group")
-                            }
-                            NavigationLink(destination: ModelProviderListView(server: server, authToken: token)) {
-                                Label("Models", systemImage: "cpu")
-                            }
-                            NavigationLink(destination: SkillBundleListView(server: server, authToken: token)) {
-                                Label("Skills", systemImage: "book")
-                            }
-                            NavigationLink(destination: CostSummaryView(server: server, authToken: token)) {
-                                Label("Cost", systemImage: "dollarsign")
-                            }
-                            NavigationLink(destination: DoctorView(server: server, authToken: token)) {
-                                Label("Doctor", systemImage: "stethoscope")
-                            }
-                            NavigationLink(destination: PersonalityListView(server: server, authToken: token)) {
-                                Label("Personality", systemImage: "person")
-                            }
-                            NavigationLink(destination: DeviceListView(server: server, authToken: token)) {
-                                Label("Devices", systemImage: "ipad")
-                            }
-                            NavigationLink(destination: LogListView(server: server, authToken: token)) {
-                                Label("Logs", systemImage: "text.alignleft")
-                            }
-                        }
-                    }
-                }
-
-                GlassCard {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Actions").font(.headline)
-                        Button(action: {
+            // ── Pairing ───────────────────────────────────────────
+            if !viewModel.isConnected || viewModel.serverManager.activeServerID != server.id {
+                Section("Pairing") {
+                    Text("Run: zeroclaw gateway get-paircode --new")
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                    HStack {
+                        TextField("Code", text: $pairCode)
+                            .textFieldStyle(.roundedBorder)
+                            .frame(width: 140)
+                            .accessibilityLabel("Pairing code")
+                        Button("Pair & Connect") {
+                            isPairing = true
                             viewModel.selectServer(server)
-                            if !viewModel.isConnected { Task { await viewModel.connect() } }
-                        }) {
-                            Label(
-                                viewModel.serverManager.activeServerID == server.id ? "Active Server" : "Set as Active",
-                                systemImage: viewModel.serverManager.activeServerID == server
-                                    .id ? "checkmark.circle.fill" : "circle"
-                            )
-                        }
-                        .buttonStyle(.bordered).disabled(viewModel.serverManager.activeServerID == server.id)
-                        .accessibilityLabel("Set as active server")
-                        if viewModel.serverManager.activeServerID == server.id, viewModel.isConnected {
-                            Button(role: .destructive) { Task { await viewModel.disconnect() } } label: { Label(
-                                "Disconnect",
-                                systemImage: "xmark.circle"
-                            ) }
-                            .buttonStyle(.bordered)
-                            .accessibilityLabel("Disconnect from server")
-                        }
-                        Button(action: {
                             Task {
-                                await viewModel.startSession()
-                                viewModel.conversationStore.startNew(
-                                    title: "Chat with \(server.displayName)",
-                                    modelName: viewModel.displayModel,
-                                    serverURL: server.url
-                                )
+                                await viewModel.pairAndConnect(code: pairCode)
+                                isPairing = false
                             }
-                        }) {
-                            Label("New Chat Session", systemImage: "plus.bubble")
-                        }.buttonStyle(.bordered)
-                            .disabled(!viewModel.isConnected || viewModel.serverManager.activeServerID != server.id)
-                            .accessibilityLabel("Start new chat session")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(pairCode.isEmpty || isPairing)
+                        .accessibilityHint("Pairs and connects to the ZeroClaw server")
+                        if isPairing { ProgressView().scaleEffect(0.7) }
                     }
                 }
-            }.padding()
+            }
+
+            // ── Server Info ───────────────────────────────────────
+            if viewModel.isConnected, let token = viewModel.authToken {
+                Section("Server Info") {
+                    if isLoadingInfo {
+                        HStack { Spacer(); ProgressView("Loading..."); Spacer() }
+                    } else {
+                        ForEach(configSummary.sorted(by: { $0.key < $1.key }), id: \.key) { key, value in
+                            LabeledContent(key, value: value).font(.callout)
+                        }
+                        if let runtime = health?.runtime?.components {
+                            ForEach(runtime.sorted(by: { $0.key < $1.key }), id: \.key) { name, comp in
+                                HStack {
+                                    Circle()
+                                        .fill(comp.status == "ok" ? Color.green : Color.red)
+                                        .frame(width: 6, height: 6)
+                                    Text(name).font(.caption)
+                                    Spacer()
+                                    Text(comp.status ?? "unknown")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                        if configSummary.isEmpty, health?.runtime?.components == nil {
+                            Text("No data available").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .task {
+                    isLoadingInfo = true
+                    let mgmt = ManagementClient(baseURL: server.url, token: token)
+                    if let h = try? await mgmt.fetchHealth() { health = h }
+                    if let s = try? await mgmt.fetchStatus() as? [String: [String: Any]] {
+                        for (key, value) in s {
+                            if let str = value as? String { configSummary[key] = str }
+                            else if
+                                let dict = value as? [String: Any],
+                                let name = dict["name"] as? String ??
+                                dict["model"] as? String { configSummary[key] = name }
+                        }
+                    }
+                    isLoadingInfo = false
+                }
+            }
+
+            // ── Management ────────────────────────────────────────
+            if viewModel.isConnected, let token = viewModel.authToken {
+                Section("Management") {
+                    NavigationLink(destination: AgentConfigView(server: server, authToken: token)) {
+                        settingsRow("Agent Configuration", icon: "slider.horizontal.3", color: .blue)
+                    }
+                    NavigationLink(destination: AutonomyView(server: server, authToken: token)) {
+                        settingsRow("Autonomy & Safety", icon: "shield", color: .orange)
+                    }
+                    NavigationLink(destination: CronJobListView(server: server, authToken: token)) {
+                        settingsRow("Cron Jobs", icon: "clock.arrow.2.circlepath", color: .purple)
+                    }
+                    NavigationLink(destination: ChannelStatusListView(server: server, authToken: token)) {
+                        settingsRow("Channels", icon: "antenna.radiowaves.left.and.right", color: .green)
+                    }
+                    NavigationLink(destination: MemoryListView(server: server, authToken: token)) {
+                        settingsRow("Memory", icon: "brain", color: .pink)
+                    }
+                    NavigationLink(destination: SessionListView(server: server, authToken: token)) {
+                        settingsRow("Sessions", icon: "rectangle.3.group", color: .cyan)
+                    }
+                    NavigationLink(destination: ModelProviderListView(server: server, authToken: token)) {
+                        settingsRow("Models", icon: "cpu", color: .teal)
+                    }
+                    NavigationLink(destination: SkillBundleListView(server: server, authToken: token)) {
+                        settingsRow("Skills", icon: "book.closed", color: .brown)
+                    }
+                }
+                Section("System") {
+                    NavigationLink(destination: CostSummaryView(server: server, authToken: token)) {
+                        settingsRow("Cost & Usage", icon: "banknote", color: .mint)
+                    }
+                    NavigationLink(destination: DoctorView(server: server, authToken: token)) {
+                        settingsRow("Diagnostics", icon: "stethoscope", color: .red)
+                    }
+                    NavigationLink(destination: PersonalityListView(server: server, authToken: token)) {
+                        settingsRow("Personality", icon: "person.text.rectangle", color: .indigo)
+                    }
+                    NavigationLink(destination: DeviceListView(server: server, authToken: token)) {
+                        settingsRow("Devices", icon: "ipad", color: .blue)
+                    }
+                    NavigationLink(destination: LogListView(server: server, authToken: token)) {
+                        settingsRow("Logs", icon: "text.alignleft", color: .gray)
+                    }
+                }
+            }
+
+            // ── Actions ───────────────────────────────────────────
+            Section {
+                Button(action: {
+                    viewModel.selectServer(server)
+                    if !viewModel.isConnected { Task { await viewModel.connect() } }
+                }) {
+                    settingsRow(
+                        viewModel.serverManager.activeServerID == server.id
+                            ? "Active Server" : "Set as Active",
+                        icon: viewModel.serverManager.activeServerID == server.id
+                            ? "checkmark.circle.fill" : "circle",
+                        color: .green
+                    )
+                }
+                .disabled(viewModel.serverManager.activeServerID == server.id)
+                .accessibilityLabel("Set as active server")
+                if viewModel.serverManager.activeServerID == server.id, viewModel.isConnected {
+                    Button(role: .destructive) {
+                        Task { await viewModel.disconnect() }
+                    } label: {
+                        settingsRow("Disconnect", icon: "xmark.circle", color: .red)
+                    }
+                    .accessibilityLabel("Disconnect from server")
+                }
+                Button(action: {
+                    Task {
+                        await viewModel.startSession()
+                        viewModel.conversationStore.startNew(
+                            title: "Chat with \(server.displayName)",
+                            modelName: viewModel.displayModel,
+                            serverURL: server.url
+                        )
+                    }
+                }) {
+                    settingsRow("New Chat Session", icon: "plus.bubble", color: .blue)
+                }
+                .disabled(!viewModel.isConnected || viewModel.serverManager.activeServerID != server.id)
+                .accessibilityLabel("Start new chat session")
+            }
         }
-        .navigationTitle("Server Detail")
+        .formStyle(.grouped)
+        .navigationTitle(server.displayName)
+    }
+
+    private func settingsRow(_ title: String, icon: String, color: Color) -> some View {
+        HStack(spacing: 12) {
+            SettingsIcon(systemImage: icon, color: color)
+            Text(title)
+        }
     }
 
     private var statusColor: Color {
