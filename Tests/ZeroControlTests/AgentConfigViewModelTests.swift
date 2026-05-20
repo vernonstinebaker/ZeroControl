@@ -110,6 +110,27 @@ final class AgentConfigViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.pendingReload)
     }
 
+    func testReloadClearsPendingReload() async {
+        // Set up pending reload state.
+        await viewModel.setCompactContext(true)
+        XCTAssertTrue(viewModel.pendingReload)
+
+        MockURLProtocol.responseData = jsonData(["success": true, "message": "Daemon reloaded."])
+        MockURLProtocol.statusCode = 200
+        await viewModel.reload()
+
+        XCTAssertFalse(viewModel.pendingReload)
+        XCTAssertEqual(viewModel.confirmationMessage, "Daemon reloaded.")
+    }
+
+    func testReloadAPIErrorSetsErrorMessage() async {
+        MockURLProtocol.responseData = jsonData(["error": "unauthorized"])
+        MockURLProtocol.statusCode = 401
+        await viewModel.reload()
+        XCTAssertNotNil(viewModel.errorMessage)
+        XCTAssertTrue(viewModel.pendingReload == false) // no state change on error
+    }
+
     // MARK: - 404 on optional config path
 
     func testLoadWith404CompactionThresholdStillSucceeds() async {

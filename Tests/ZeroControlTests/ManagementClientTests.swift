@@ -447,6 +447,21 @@ final class ManagementClientTests: XCTestCase {
         XCTAssertEqual(status.provider, "anthropic")
     }
 
+    func testTriggerReload() async throws {
+        MockURLProtocol.responseData = """
+        {"success":true,"message":"Daemon reloaded."}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+
+        let resp = try await client.triggerReload()
+        XCTAssertTrue(resp.success)
+        XCTAssertEqual(resp.message, "Daemon reloaded.")
+
+        let request = try XCTUnwrap(MockURLProtocol.lastRequest)
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertTrue(request.url?.path.contains("reload") == true)
+    }
+
 }
 
 // MARK: - MockURLProtocol

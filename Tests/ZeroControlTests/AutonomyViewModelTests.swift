@@ -141,4 +141,56 @@ final class AutonomyViewModelTests: XCTestCase {
         XCTAssertTrue(vm.isLoaded)
         XCTAssertFalse(vm.profilesMissing, "profilesMissing must be false when level is present")
     }
+
+    // MARK: - pendingReload tracking
+
+    func testPendingReloadSetAfterSetLevel() async {
+        MockURLProtocol.responseData = """
+        {"path":"risk_profiles.default.level","value":"full","warnings":[]}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+
+        let vm = AutonomyViewModel(client: client)
+        await vm.setLevel("full")
+        XCTAssertTrue(vm.pendingReload, "setLevel must set pendingReload=true (requires daemon restart)")
+    }
+
+    func testPendingReloadSetAfterSetAllowedCommands() async {
+        MockURLProtocol.responseData = """
+        {"path":"risk_profiles.default.allowed_commands","value":["git"],"warnings":[]}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+
+        let vm = AutonomyViewModel(client: client)
+        await vm.setAllowedCommands(["git"])
+        XCTAssertTrue(vm.pendingReload)
+    }
+
+    func testReloadClearsPendingReload() async {
+        MockURLProtocol.responseData = """
+        {"path":"risk_profiles.default.level","value":"full","warnings":[]}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+        let vm = AutonomyViewModel(client: client)
+        await vm.setLevel("full")
+        XCTAssertTrue(vm.pendingReload)
+
+        MockURLProtocol.responseData = """
+        {"success":true,"message":"Daemon reloaded."}
+        """.data(using: .utf8)!
+        MockURLProtocol.statusCode = 200
+        await vm.reload()
+
+        XCTAssertFalse(vm.pendingReload)
+        XCTAssertEqual(vm.confirmationMessage, "Daemon reloaded.")
+    }
+
+    func testReloadAPIErrorSetsErrorMessage() async {
+        MockURLProtocol.responseData = "Forbidden".data(using: .utf8)!
+        MockURLProtocol.statusCode = 403
+
+        let vm = AutonomyViewModel(client: client)
+        await vm.reload()
+        XCTAssertNotNil(vm.errorMessage)
+    }
 }

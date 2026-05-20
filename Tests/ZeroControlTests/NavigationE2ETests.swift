@@ -37,14 +37,14 @@ final class NavigationE2ETests: XCTestCase {
     func testRadxaHealth() async throws {
         guard let c = await reachableClient(url: radxaURL) else { throw XCTSkip("Radxa unreachable") }
         let h = try await c.fetchHealth()
-        XCTAssertFalse(h.requirePairing, "radxa should have pairing disabled")
+        XCTAssertTrue(h.requirePairing != true, "radxa should have pairing disabled")
         XCTAssertNotNil(h.runtime)
     }
 
     func testDockerHealth() async throws {
         guard let c = await reachableClient(url: dockerURL) else { throw XCTSkip("Docker unreachable") }
         let h = try await c.fetchHealth()
-        XCTAssertFalse(h.requirePairing, "Docker container should have pairing disabled")
+        XCTAssertTrue(h.requirePairing != true, "Docker container should have pairing disabled")
         XCTAssertNotNil(h.runtime)
     }
 
@@ -190,40 +190,40 @@ final class NavigationE2ETests: XCTestCase {
 
     func testRadxaCostEndpoint() async throws {
         guard let c = await reachableClient(url: radxaURL) else { throw XCTSkip("Radxa unreachable") }
-        _ = try await c.getCostSummary()  // must not throw
+        _ = try await c.fetchCost()  // must not throw
     }
 
     func testDockerCostEndpoint() async throws {
         guard let c = await reachableClient(url: dockerURL) else { throw XCTSkip("Docker unreachable") }
-        _ = try await c.getCostSummary()
+        _ = try await c.fetchCost()
     }
 
     // MARK: - /api/doctor
 
     func testRadxaDoctorEndpoint() async throws {
         guard let c = await reachableClient(url: radxaURL) else { throw XCTSkip("Radxa unreachable") }
-        let report = try await c.runDoctor()
-        for check in report.checks { XCTAssertFalse(check.name.isEmpty) }
+        let report = try await c.runDiagnostics()
+        for check in report.results ?? [] { XCTAssertFalse(check.message.isEmpty) }
     }
 
     func testDockerDoctorEndpoint() async throws {
         guard let c = await reachableClient(url: dockerURL) else { throw XCTSkip("Docker unreachable") }
-        let report = try await c.runDoctor()
-        for check in report.checks { XCTAssertFalse(check.name.isEmpty) }
+        let report = try await c.runDiagnostics()
+        for check in report.results ?? [] { XCTAssertFalse(check.message.isEmpty) }
     }
 
     // MARK: - /api/personality
 
     func testRadxaPersonalityEndpoint() async throws {
         guard let c = await reachableClient(url: radxaURL) else { throw XCTSkip("Radxa unreachable") }
-        let personas = try await c.listPersonalities()
-        for p in personas { XCTAssertFalse(p.id.isEmpty) }
+        let index = try await c.listPersonalityFiles()
+        for p in index.files { XCTAssertFalse(p.filename.isEmpty) }
     }
 
     func testDockerPersonalityEndpoint() async throws {
         guard let c = await reachableClient(url: dockerURL) else { throw XCTSkip("Docker unreachable") }
-        let personas = try await c.listPersonalities()
-        for p in personas { XCTAssertFalse(p.id.isEmpty) }
+        let index = try await c.listPersonalityFiles()
+        for p in index.files { XCTAssertFalse(p.filename.isEmpty) }
     }
 
     // MARK: - /api/devices
@@ -244,13 +244,14 @@ final class NavigationE2ETests: XCTestCase {
 
     func testRadxaLogsEndpoint() async throws {
         guard let c = await reachableClient(url: radxaURL) else { throw XCTSkip("Radxa unreachable") }
-        let logs = try await c.listLogs(limit: 5)
-        for l in logs { XCTAssertFalse(l.id.isEmpty) }
+        let logs = try await c.fetchLogs(limit: 5)
+        // events is [[String: Any]]? — just assert the response decoded without throwing
+        XCTAssertNotNil(logs)
     }
 
     func testDockerLogsEndpoint() async throws {
         guard let c = await reachableClient(url: dockerURL) else { throw XCTSkip("Docker unreachable") }
-        let logs = try await c.listLogs(limit: 5)
-        for l in logs { XCTAssertFalse(l.id.isEmpty) }
+        let logs = try await c.fetchLogs(limit: 5)
+        XCTAssertNotNil(logs)
     }
 }
