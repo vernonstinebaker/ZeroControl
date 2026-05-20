@@ -1,7 +1,6 @@
 import Foundation
 
-@MainActor
-final class ManagementClient {
+final class ManagementClient: Sendable {
     private let baseURL: String
     private let token: String
     private let session: URLSession
@@ -28,6 +27,10 @@ final class ManagementClient {
         return json
     }
 
+    func getApiStatus() async throws -> StatusResponse {
+        try await get("/api/status")
+    }
+
     func listConfig(prefix: String? = nil) async throws -> ListResponse {
         var path = "/api/config/list"
         if let prefix {
@@ -52,6 +55,17 @@ final class ManagementClient {
             return PropValue(value)
         }
         return nil
+    }
+
+    /// Like `getConfigProperty`, but returns `nil` when the server responds with 404
+    /// (path absent from config). All other errors are re-thrown so auth failures etc.
+    /// are still surfaced to the caller.
+    func getConfigPropertyOptional(_ path: String) async throws -> PropValue? {
+        do {
+            return try await getConfigProperty(path)
+        } catch ManagementError.httpError(404, _) {
+            return nil
+        }
     }
 
     func setConfigProperty(path: String, value: PropValue) async throws {
@@ -206,6 +220,26 @@ final class ManagementClient {
 
     func rotateDeviceToken(id: String) async throws -> DeviceTokenRotateResponse {
         return try await post("/api/devices/\(id)/token/rotate")
+    }
+
+    // MARK: - Agent Aliases
+
+    /// Returns the sorted list of agent aliases configured on the server by parsing
+    /// `GET /api/config/list?prefix=agents` and extracting the unique second path segment
+    /// from entries like `agents.<alias>.enabled`.
+    func listAgentAliases() async throws -> [String] {
+        let resp = try await listConfig(prefix: "agents")
+        var seen = Set<String>()
+        var aliases: [String] = []
+        for entry in resp.entries {
+            let parts = entry.path.split(separator: ".", maxSplits: 2, omittingEmptySubsequences: true)
+            guard parts.count >= 2 else { continue }
+            let alias = String(parts[1])
+            if seen.insert(alias).inserted {
+                aliases.append(alias)
+            }
+        }
+        return aliases.sorted()
     }
 
     // MARK: - Personality
@@ -365,6 +399,7 @@ final class ManagementClient {
         }
         var request = URLRequest(url: url)
         request.httpMethod = method
+        request.timeoutInterval = 15
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         if let body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
