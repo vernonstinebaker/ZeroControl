@@ -52,6 +52,18 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
 
+  ZeroControlUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: ZeroControlMac
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: ZeroControlMac
+
 schemes:
   ZeroControlMac:
     build:
@@ -62,3 +74,13 @@ schemes:
       targets:
         - ZeroControlTests
       gatherCoverageData: true
+
+  ZeroControlUITests:
+    build:
+      targets:
+        ZeroControlMac: all
+        ZeroControlUITests: [test]
+    test:
+      targets:
+        - ZeroControlUITests
+      gatherCoverageData: false
