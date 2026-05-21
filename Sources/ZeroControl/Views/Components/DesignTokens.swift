@@ -2,10 +2,10 @@ import SwiftUI
 
 enum DesignTokens {
     enum CornerRadius {
-        static let card: CGFloat = 10
+        static let card: CGFloat = 16
         static let bubble: CGFloat = 16
-        static let button: CGFloat = 8
-        static let input: CGFloat = 8
+        static let button: CGFloat = 12
+        static let input: CGFloat = 20
     }
 
     enum Spacing {

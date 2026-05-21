@@ -46,7 +46,19 @@ final class ServerStatusViewModelTests: XCTestCase {
             d(#"{"paired":true,"runtime":{"components":{"core":{"status":"ok"}}}}"#), 200
         )
         MockURLProtocol.requestHandlers["/api/status"] = (
-            d(#"{"version":"0.8.0","model":"claude-3-5-sonnet-20241022","autonomy":"full"}"#), 200
+            d(#"{"version":"0.8.0","model":"claude-3-5-sonnet-20241022","model_provider":"anthropic","autonomy":"full"}"#), 200
+        )
+        MockURLProtocol.requestHandlers["/api/channels"] = (
+            d(#"{"channels":[{"name":"discord.main","type":"discord"},{"name":"slack.ops","type":"slack"}]}"#), 200
+        )
+        MockURLProtocol.requestHandlers["/api/sessions"] = (
+            d(#"{"sessions":[{"session_id":"s1"},{"session_id":"s2"},{"session_id":"s3"}]}"#), 200
+        )
+        MockURLProtocol.requestHandlers["/api/cron"] = (
+            d(#"{"jobs":[{"id":"c1","expression":"* * * * *","command":"ping","job_type":"command","agent_alias":"default","enabled":true,"delete_after_run":false}]}"#), 200
+        )
+        MockURLProtocol.requestHandlers["/api/skills/bundles"] = (
+            d(#"{"bundles":[{"alias":"builtin","directory":"/skills/builtin"},{"alias":"team","directory":"/skills/team"}]}"#), 200
         )
 
         await sut.pollAll()
@@ -56,6 +68,20 @@ final class ServerStatusViewModelTests: XCTestCase {
         } else {
             XCTFail("Expected .healthy(version: \"0.8.0\"), got \(String(describing: sut.statuses[server.id]))")
         }
+
+        let summary = sut.summary(for: server)
+        XCTAssertEqual(summary.version, "0.8.0")
+        XCTAssertEqual(summary.model, "claude-3-5-sonnet-20241022")
+        XCTAssertEqual(summary.provider, "anthropic")
+        XCTAssertEqual(summary.autonomy, "full")
+        XCTAssertEqual(summary.channelCount, 2)
+        XCTAssertEqual(summary.sessionCount, 3)
+        XCTAssertEqual(summary.cronJobCount, 1)
+        XCTAssertEqual(summary.skillBundleCount, 2)
+        XCTAssertEqual(summary.components, [
+            ServerRuntimeComponentSummary(name: "core", status: "ok", detail: nil)
+        ])
+        XCTAssertNotNil(summary.lastChecked)
     }
 
     func testPollAll_healthy_statusFails_versionNil() async {
@@ -170,6 +196,53 @@ final class ServerStatusViewModelTests: XCTestCase {
         } else {
             XCTFail("s2 expected .degraded(net), got \(String(describing: sut.statuses[s2.id]))")
         }
+    }
+
+    func testPollAll_directConnectServerSkipsProtectedManagementCounts() async {
+        let server = addTestServer(url: "http://direct.local")
+        MockURLProtocol.requestHandlers["direct.local/health"] = (
+            d(#"{"paired":false,"require_pairing":false,"runtime":{"components":{"core":{"status":"ok"}}}}"#), 200
+        )
+        MockURLProtocol.requestHandlers["direct.local/api/status"] = (
+            d(#"{"version":"1.2.3","model":"sonnet"}"#), 200
+        )
+        MockURLProtocol.requestHandlers["direct.local/api/channels"] = (
+            d(#"{"channels":[{"name":"discord.main","type":"discord"}]}"#), 200
+        )
+        MockURLProtocol.requestHandlers["direct.local/api/sessions"] = (
+            d(#"{"sessions":[{"session_id":"s1"}]}"#), 200
+        )
+        MockURLProtocol.requestHandlers["direct.local/api/cron"] = (
+            d(#"{"jobs":[]}"#), 200
+        )
+        MockURLProtocol.requestHandlers["direct.local/api/skills/bundles"] = (
+            d(#"{"bundles":[{"alias":"builtin","directory":"/skills/builtin"}]}"#), 200
+        )
+
+        await sut.pollAll()
+
+        let summary = sut.summary(for: server)
+        XCTAssertEqual(summary.health, .healthy(version: "1.2.3"))
+        XCTAssertEqual(summary.channelCount, 1)
+        XCTAssertEqual(summary.sessionCount, 1)
+        XCTAssertEqual(summary.cronJobCount, 0)
+        XCTAssertEqual(summary.skillBundleCount, 1)
+        XCTAssertTrue(summary.isManagementAvailable)
+    }
+
+    func testPollAll_removesDeletedServerSummary() async {
+        let server = addTestServer(url: "http://remove.local")
+        MockURLProtocol.requestHandlers["remove.local/health"] = (d(#"{"paired":true}"#), 200)
+        MockURLProtocol.requestHandlers["remove.local/api/status"] = (d(#"{"version":"1.0.0"}"#), 200)
+
+        await sut.pollAll()
+        XCTAssertNotEqual(sut.summary(for: server), .unknown)
+
+        serverManager.remove(server)
+        await sut.pollAll()
+
+        XCTAssertNil(sut.statuses[server.id])
+        XCTAssertEqual(sut.summary(for: server), .unknown)
     }
 
     // MARK: - startPolling / stopPolling

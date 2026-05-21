@@ -56,17 +56,6 @@ final class UIComponentTests: XCTestCase {
         XCTAssertNotEqual(a, c)
     }
 
-    // MARK: - DiscoveredGateway
-
-    func testDiscoveredGatewayIdentity() {
-        let a = DiscoveredGateway(id: "gw-1", name: "Gateway 1", url: "http://gw1:42617")
-        let b = DiscoveredGateway(id: "gw-1", name: "Gateway 1", url: "http://gw1:42617")
-        let c = DiscoveredGateway(id: "gw-2", name: "Gateway 2", url: "http://gw2:42617")
-        XCTAssertEqual(a.id, b.id)
-        XCTAssertEqual(a, b)
-        XCTAssertNotEqual(a, c)
-    }
-
     // MARK: - AppearancePicker
 
     func testAppAppearanceAllCases() {

@@ -9,6 +9,14 @@ final class ConversationStore {
     private(set) var conversations: [ConversationRecord] = []
     private(set) var activeConversation: ConversationRecord?
 
+    init(container: ModelContainer? = nil) {
+        if let container {
+            configure(container: container)
+        } else if let container = try? ModelContainer(for: ConversationRecord.self, MessageRecord.self) {
+            configure(container: container)
+        }
+    }
+
     var hasActiveConversation: Bool {
         activeConversation != nil
     }
@@ -18,11 +26,12 @@ final class ConversationStore {
         fetchConversations()
     }
 
-    func startNew(title: String = "New Chat", modelName: String = "", serverURL: String = "") {
+    func startNew(title: String = "New Chat", modelName: String = "", serverURL: String = "", sessionId: String? = nil) {
         let record = ConversationRecord(
             title: title,
             modelName: modelName,
-            serverURL: serverURL
+            serverURL: serverURL,
+            sessionId: sessionId
         )
         context?.insert(record)
         activeConversation = record
@@ -30,8 +39,45 @@ final class ConversationStore {
         save()
     }
 
+    @discardableResult
+    func startNewRecord(
+        title: String = "New Chat",
+        modelName: String = "",
+        serverURL: String = "",
+        sessionId: String? = nil
+    ) -> ConversationRecord {
+        startNew(title: title, modelName: modelName, serverURL: serverURL, sessionId: sessionId)
+        return activeConversation!
+    }
+
     func selectConversation(_ conversation: ConversationRecord) {
         activeConversation = conversation
+    }
+
+    func conversation(id: String) -> ConversationRecord? {
+        conversations.first { $0.id == id }
+    }
+
+    func mostRecentConversation(for serverURL: String) -> ConversationRecord? {
+        conversations.first { $0.serverURL == serverURL }
+    }
+
+    func clearActiveConversation() {
+        activeConversation = nil
+    }
+
+    func updateConversationContext(
+        _ conversation: ConversationRecord,
+        modelName: String,
+        serverURL: String,
+        sessionId: String?
+    ) {
+        conversation.updatedAt = Date()
+        conversation.modelName = modelName
+        conversation.serverURL = serverURL
+        conversation.sessionId = sessionId
+        save()
+        fetchConversations()
     }
 
     func saveMessages(_ messages: [ChatMessage], to conversation: ConversationRecord) {

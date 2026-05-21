@@ -44,10 +44,10 @@ struct ServerConnection: Codable, Identifiable, Equatable, Hashable {
 @Observable
 final class ServerManager {
     private(set) var servers: [ServerConnection] = []
-    var activeServerID: String?
+    var selectedChatServerID: String?
 
-    var activeServer: ServerConnection? {
-        servers.first { $0.id == activeServerID }
+    var selectedChatServer: ServerConnection? {
+        servers.first { $0.id == selectedChatServerID }
     }
 
     init() {
@@ -64,9 +64,10 @@ final class ServerManager {
     /// for subsequent non-test launches.
     private func resetForUITesting() {
         UserDefaults.standard.removeObject(forKey: storageKey)
-        UserDefaults.standard.removeObject(forKey: "activeServerID")
+        UserDefaults.standard.removeObject(forKey: selectedChatServerKey)
+        UserDefaults.standard.removeObject(forKey: legacyActiveServerKey)
         servers = []
-        activeServerID = nil
+        selectedChatServerID = nil
         let env = ProcessInfo.processInfo.environment
         if let url = env["ZEROCLAW_RADXA_URL"], !url.isEmpty {
             servers.append(ServerConnection(id: "test-radxa", name: "Test Radxa", url: url))
@@ -74,34 +75,39 @@ final class ServerManager {
         if let url = env["ZEROCLAW_DOCKER_URL"], !url.isEmpty {
             servers.append(ServerConnection(id: "test-docker", name: "Test Docker", url: url))
         }
-        activeServerID = servers.first?.id
+        selectedChatServerID = servers.first?.id
     }
 
     func add(_ server: ServerConnection) {
-        servers.append(server)
-        if servers.count == 1 {
-            activeServerID = server.id
+        var updatedServers = servers
+        updatedServers.append(server)
+        servers = updatedServers
+        if updatedServers.count == 1 {
+            selectedChatServerID = server.id
         }
         save()
     }
 
     func update(_ server: ServerConnection) {
-        if let idx = servers.firstIndex(where: { $0.id == server.id }) {
-            servers[idx] = server
+        var updatedServers = servers
+        if let idx = updatedServers.firstIndex(where: { $0.id == server.id }) {
+            updatedServers[idx] = server
+            servers = updatedServers
             save()
         }
     }
 
     func remove(_ server: ServerConnection) {
-        if activeServerID == server.id {
-            activeServerID = servers.first(where: { $0.id != server.id })?.id
+        let updatedServers = servers.filter { $0.id != server.id }
+        if selectedChatServerID == server.id {
+            selectedChatServerID = updatedServers.first?.id
         }
-        servers.removeAll { $0.id == server.id }
+        servers = updatedServers
         save()
     }
 
-    func selectServer(_ id: String) {
-        activeServerID = id
+    func selectChatServer(_ id: String) {
+        selectedChatServerID = id
         save()
     }
 
@@ -109,23 +115,31 @@ final class ServerManager {
     /// Call this after a successful pairing so that `server.authToken` stays as the
     /// single source of truth and does not diverge from the UserDefaults fallback.
     func updateToken(id: String, token: String) {
-        if let idx = servers.firstIndex(where: { $0.id == id }) {
-            servers[idx].authToken = token
+        var updatedServers = servers
+        if let idx = updatedServers.firstIndex(where: { $0.id == id }) {
+            updatedServers[idx].authToken = token
+            servers = updatedServers
             save()
         }
     }
 
     private let storageKey = "serverConnections_v1"
+    private let selectedChatServerKey = "selectedChatServerID"
+    private let legacyActiveServerKey = "activeServerID"
 
     private func load() {
         guard
             let data = UserDefaults.standard.data(forKey: storageKey),
             let decoded = try? JSONDecoder().decode([ServerConnection].self, from: data) else { return }
         servers = decoded
-        if let savedActive = UserDefaults.standard.string(forKey: "activeServerID") {
-            activeServerID = savedActive
+        if let savedSelected = UserDefaults.standard.string(forKey: selectedChatServerKey) {
+            selectedChatServerID = savedSelected
+        } else if let savedActive = UserDefaults.standard.string(forKey: legacyActiveServerKey) {
+            selectedChatServerID = savedActive
+            UserDefaults.standard.set(savedActive, forKey: selectedChatServerKey)
+            UserDefaults.standard.removeObject(forKey: legacyActiveServerKey)
         } else {
-            activeServerID = servers.first?.id
+            selectedChatServerID = servers.first?.id
         }
     }
 
@@ -133,8 +147,11 @@ final class ServerManager {
         if let data = try? JSONEncoder().encode(servers) {
             UserDefaults.standard.set(data, forKey: storageKey)
         }
-        if let active = activeServerID {
-            UserDefaults.standard.set(active, forKey: "activeServerID")
+        if let selected = selectedChatServerID {
+            UserDefaults.standard.set(selected, forKey: selectedChatServerKey)
+        } else {
+            UserDefaults.standard.removeObject(forKey: selectedChatServerKey)
         }
+        UserDefaults.standard.removeObject(forKey: legacyActiveServerKey)
     }
 }

@@ -7,21 +7,22 @@ final class ServerManagerTests: XCTestCase {
 
     override func setUp() {
         UserDefaults.standard.removeObject(forKey: "serverConnections_v1")
+        UserDefaults.standard.removeObject(forKey: "selectedChatServerID")
         UserDefaults.standard.removeObject(forKey: "activeServerID")
         manager = ServerManager()
     }
 
     func testInitialState() {
         XCTAssertTrue(manager.servers.isEmpty)
-        XCTAssertNil(manager.activeServer)
-        XCTAssertNil(manager.activeServerID)
+        XCTAssertNil(manager.selectedChatServer)
+        XCTAssertNil(manager.selectedChatServerID)
     }
 
-    func testAddFirstServerBecomesActive() {
+    func testAddFirstServerBecomesSelectedChatServer() {
         let s = ServerConnection(name: "Test", url: "http://localhost:42617")
         manager.add(s)
         XCTAssertEqual(manager.servers.count, 1)
-        XCTAssertEqual(manager.activeServerID, s.id)
+        XCTAssertEqual(manager.selectedChatServerID, s.id)
     }
 
     func testAddMultipleServers() {
@@ -30,32 +31,32 @@ final class ServerManagerTests: XCTestCase {
         manager.add(s1)
         manager.add(s2)
         XCTAssertEqual(manager.servers.count, 2)
-        XCTAssertEqual(manager.activeServerID, s1.id)
+        XCTAssertEqual(manager.selectedChatServerID, s1.id)
     }
 
-    func testSelectServer() {
+    func testSelectChatServer() {
         let s1 = ServerConnection(name: "S1", url: "http://s1:1")
         let s2 = ServerConnection(name: "S2", url: "http://s2:2")
         manager.add(s1)
         manager.add(s2)
-        manager.selectServer(s2.id)
-        XCTAssertEqual(manager.activeServerID, s2.id)
+        manager.selectChatServer(s2.id)
+        XCTAssertEqual(manager.selectedChatServerID, s2.id)
     }
 
-    func testRemoveActiveServerSwitchesToNext() {
+    func testRemoveSelectedChatServerSwitchesToNext() {
         let s1 = ServerConnection(name: "S1", url: "http://s1:1")
         let s2 = ServerConnection(name: "S2", url: "http://s2:2")
         manager.add(s1)
         manager.add(s2)
         manager.remove(s1)
-        XCTAssertEqual(manager.activeServerID, s2.id)
+        XCTAssertEqual(manager.selectedChatServerID, s2.id)
     }
 
-    func testRemoveOnlyServerClearsActive() {
+    func testRemoveOnlyServerClearsSelectedChatServer() {
         let s = ServerConnection(name: "S1", url: "http://s1:1")
         manager.add(s)
         manager.remove(s)
-        XCTAssertNil(manager.activeServerID)
+        XCTAssertNil(manager.selectedChatServerID)
         XCTAssertTrue(manager.servers.isEmpty)
     }
 
@@ -68,10 +69,10 @@ final class ServerManagerTests: XCTestCase {
         XCTAssertEqual(manager.servers.first?.name, "New")
     }
 
-    func testActiveServerComputedProperty() {
+    func testSelectedChatServerComputedProperty() {
         let s = ServerConnection(name: "Test", url: "http://test:1")
         manager.add(s)
-        XCTAssertEqual(manager.activeServer, s)
+        XCTAssertEqual(manager.selectedChatServer, s)
     }
 
     func testRemoveNonExistentServerDoesNothing() {
@@ -87,5 +88,19 @@ final class ServerManagerTests: XCTestCase {
         let newManager = ServerManager()
         XCTAssertEqual(newManager.servers.count, 1)
         XCTAssertEqual(newManager.servers.first?.name, "Persisted")
+        XCTAssertEqual(newManager.selectedChatServerID, s.id)
+    }
+
+    func testLegacyActiveServerIDMigratesToSelectedChatServerID() throws {
+        let server = ServerConnection(name: "Legacy", url: "http://legacy:1")
+        let data = try JSONEncoder().encode([server])
+        UserDefaults.standard.set(data, forKey: "serverConnections_v1")
+        UserDefaults.standard.set(server.id, forKey: "activeServerID")
+
+        let migratedManager = ServerManager()
+
+        XCTAssertEqual(migratedManager.selectedChatServerID, server.id)
+        XCTAssertEqual(UserDefaults.standard.string(forKey: "selectedChatServerID"), server.id)
+        XCTAssertNil(UserDefaults.standard.string(forKey: "activeServerID"))
     }
 }
