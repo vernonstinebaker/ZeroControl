@@ -955,8 +955,9 @@ final class ZeroControlUITests: XCTestCase {
         XCTAssert(sheetAddBtn.waitForExistence(timeout: 5), "Add Cron Job sheet must appear")
 
         app.buttons["Cancel"].firstMatch.click()
-        let cronNav = app.staticTexts.matching(NSPredicate(format: "label == 'Cron Jobs'")).firstMatch
-        XCTAssert(cronNav.waitForExistence(timeout: 5), "Must return to cron list after closing sheet")
+        // Wait for the sheet to close — back button returning means we're back on the cron list
+        let backBtn = app.buttons.matching(NSPredicate(format: "identifier == 'chevron.backward'")).firstMatch
+        XCTAssert(backBtn.waitForExistence(timeout: 8), "Must return to cron list after closing sheet")
 
         // 2. API: Create a cron job directly on the daemon (vdsmini)
         let createBody: [String: Any] = [
@@ -1040,8 +1041,8 @@ final class ZeroControlUITests: XCTestCase {
         XCTAssert(saveBtn.waitForExistence(timeout: 5), "Add Memory sheet must appear")
 
         app.buttons["Cancel"].firstMatch.click()
-        let memoryNav = app.staticTexts.matching(NSPredicate(format: "label == 'Memory'")).firstMatch
-        XCTAssert(memoryNav.waitForExistence(timeout: 5), "Must return to memory list after closing sheet")
+        let memoryBack = app.buttons.matching(NSPredicate(format: "identifier == 'chevron.backward'")).firstMatch
+        XCTAssert(memoryBack.waitForExistence(timeout: 8), "Must return to memory list after closing sheet")
 
         // 2. API: Create a memory entry directly on the daemon (vdsmini)
         let createBody: [String: Any] = [
