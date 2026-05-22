@@ -160,6 +160,7 @@ struct AddMemorySheet: View {
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel") { dismiss() }
+                        .accessibilityIdentifier("memory_cancel_button")
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Save") { onSave(key.trimmingCharacters(in: .whitespaces), content, category) }

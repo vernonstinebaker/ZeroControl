@@ -1040,8 +1040,9 @@ final class ZeroControlUITests: XCTestCase {
         let saveBtn = app.buttons["Save"].firstMatch
         XCTAssert(saveBtn.waitForExistence(timeout: 5), "Add Memory sheet must appear")
 
-        app.buttons["Cancel"].firstMatch.click()
+        app.buttons["memory_cancel_button"].firstMatch.click()
         let memoryBack = app.buttons.matching(NSPredicate(format: "identifier == 'chevron.backward'")).firstMatch
+        XCTAssert(memoryBack.waitForExistence(timeout: 8), "Must return to memory list after closing sheet")
         XCTAssert(memoryBack.waitForExistence(timeout: 8), "Must return to memory list after closing sheet")
 
         // 2. API: Create a memory entry directly on the daemon (vdsmini)
