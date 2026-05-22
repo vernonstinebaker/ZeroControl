@@ -3,26 +3,25 @@ import SwiftUI
 struct CronJobListView: View {
     let server: ServerConnection
     let authToken: String
-    @State private var viewModel: CronJobViewModel
+    @State private var jobs: [CronJob] = []
+    @State private var isLoading = false
+    @State private var isSaving = false
+    @State private var errorMessage: String?
+    @State private var confirmationMessage: String?
     @State private var showAddSheet = false
+    @State private var showSettings = false
     @State private var editingJob: CronJob?
-
-    init(server: ServerConnection, authToken: String) {
-        self.server = server
-        self.authToken = authToken
-        let client = ManagementClient(baseURL: server.url, token: authToken)
-        _viewModel = State(wrappedValue: CronJobViewModel(client: client))
-    }
 
     var body: some View {
         List {
-            ForEach(viewModel.jobs) { job in
-                NavigationLink(destination: CronJobDetailView(job: job, viewModel: viewModel)) {
+            ForEach(jobs) { job in
+                NavigationLink(destination: CronJobDetailView(server: server, authToken: authToken, job: job)) {
                     CronJobRow(job: job)
                 }
+                #if os(iOS)
                 .swipeActions(edge: .trailing) {
                     Button(role: .destructive) {
-                        Task { await viewModel.delete(id: job.id) }
+                        Task { await delete(id: job.id) }
                     } label: { Label("Delete", systemImage: "trash") }
                 }
                 .swipeActions(edge: .leading) {
@@ -30,27 +29,46 @@ struct CronJobListView: View {
                         Label("Edit", systemImage: "pencil")
                     }.tint(.blue)
                     Button {
-                        Task { await viewModel.runNow(id: job.id) }
+                        Task { await runNow(id: job.id) }
                     } label: { Label("Run Now", systemImage: "play") }
-                    .tint(.green)
+                        .tint(.green)
                 }
+                #else
+                .contextMenu {
+                            Button { editingJob = job } label: { Label("Edit", systemImage: "pencil") }
+                            Button { Task { await runNow(id: job.id) } } label: { Label("Run Now", systemImage: "play")
+                            }
+                            Divider()
+                            Button(role: .destructive) { Task { await delete(id: job.id) } } label: { Label(
+                                "Delete",
+                                systemImage: "trash"
+                            ) }
+                        }
+                #endif
             }
         }
         .navigationTitle("Cron Jobs")
-        .refreshable { await viewModel.load() }
+        .refreshable { await load() }
         .toolbar {
             ToolbarItem(placement: .automatic) {
                 Button { showAddSheet = true } label: { Image(systemName: "plus") }
             }
-            if viewModel.isLoading || viewModel.isSaving {
+            ToolbarItem(placement: .automatic) {
+                Button { showSettings = true } label: { Image(systemName: "gearshape") }
+                    .accessibilityIdentifier("cron_settings_button")
+            }
+            if isLoading || isSaving {
                 ToolbarItem(placement: .automatic) { ProgressView() }
             }
         }
-        .task { await viewModel.load() }
+        .task { await load() }
+        .sheet(isPresented: $showSettings) {
+            CronSettingsView(server: server, authToken: authToken)
+        }
         .sheet(isPresented: $showAddSheet) {
             AddCronJobSheet { name, schedule, prompt, command, jobType, model, deleteAfterRun, delivery in
                 Task {
-                    await viewModel.create(
+                    await create(
                         name: name, schedule: schedule,
                         command: command, prompt: prompt,
                         agent: "default", model: model, jobType: jobType,
@@ -63,7 +81,7 @@ struct CronJobListView: View {
         .sheet(item: $editingJob) { job in
             EditCronJobSheet(job: job) { name, schedule, commandOrPrompt in
                 Task {
-                    await viewModel.update(
+                    await update(
                         id: job.id, agent: job.agentAlias,
                         name: name.isEmpty ? nil : name,
                         schedule: schedule.isEmpty ? nil : schedule,
@@ -75,7 +93,7 @@ struct CronJobListView: View {
             }
         }
         .overlay {
-            if !viewModel.isLoading && viewModel.jobs.isEmpty {
+            if !isLoading, jobs.isEmpty {
                 ContentUnavailableView(
                     "No Cron Jobs",
                     systemImage: "clock.badge.questionmark",
@@ -84,7 +102,7 @@ struct CronJobListView: View {
             }
         }
         .overlay(alignment: .bottom) {
-            if let msg = viewModel.confirmationMessage {
+            if let msg = confirmationMessage {
                 Label(msg, systemImage: "checkmark.circle.fill")
                     .font(.caption).padding(8)
                     .background(.regularMaterial, in: Capsule())
@@ -92,9 +110,118 @@ struct CronJobListView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .onAppear {
                         Task { try? await Task.sleep(for: .seconds(3))
-                            viewModel.confirmationMessage = nil }
+                            confirmationMessage = nil
+                        }
                     }
             }
+        }
+    }
+
+    private var client: ManagementClient {
+        ManagementClient(baseURL: server.url, token: authToken)
+    }
+
+    // MARK: - CRUD
+
+    private func load() async {
+        guard !isLoading else { return }
+        isLoading = true
+        errorMessage = nil
+        confirmationMessage = nil
+        defer { isLoading = false }
+        do {
+            jobs = try await client.listCronJobs()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func create(
+        name: String?,
+        schedule: String,
+        command: String?,
+        prompt: String?,
+        agent: String,
+        model: String?,
+        jobType: String?,
+        deleteAfterRun: Bool? = nil,
+        delivery: DeliveryConfig? = nil
+    ) async {
+        isSaving = true
+        errorMessage = nil
+        confirmationMessage = nil
+        defer { isSaving = false }
+        do {
+            let body = CronJobCreateBody(
+                agent: agent, name: name, schedule: schedule,
+                command: command, jobType: jobType, prompt: prompt,
+                delivery: delivery, sessionTarget: nil, model: model,
+                allowedTools: nil, deleteAfterRun: deleteAfterRun
+            )
+            let job = try await client.createCronJob(body: body)
+            jobs.append(job)
+            confirmationMessage = "Cron job \"\(job.name ?? job.id)\" created."
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func update(
+        id: String,
+        agent: String,
+        name: String?,
+        schedule: String?,
+        command: String?,
+        prompt: String?
+    ) async {
+        isSaving = true
+        errorMessage = nil
+        confirmationMessage = nil
+        defer { isSaving = false }
+        do {
+            let body = CronJobPatchBody(
+                agent: agent,
+                name: name,
+                schedule: schedule,
+                command: command,
+                prompt: prompt
+            )
+            let updated = try await client.updateCronJob(id: id, body: body)
+            if let idx = jobs.firstIndex(where: { $0.id == id }) {
+                jobs[idx] = updated
+            }
+            confirmationMessage = "Cron job updated."
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func delete(id: String) async {
+        isSaving = true
+        errorMessage = nil
+        confirmationMessage = nil
+        defer { isSaving = false }
+        do {
+            try await client.deleteCronJob(id: id)
+            jobs.removeAll { $0.id == id }
+            confirmationMessage = "Cron job deleted."
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func runNow(id: String) async {
+        isSaving = true
+        errorMessage = nil
+        confirmationMessage = nil
+        defer { isSaving = false }
+        do {
+            let result = try await client.runCronJob(id: id)
+            confirmationMessage = result.success == true
+                ? "Job executed successfully."
+                : "Job finished with status: \(result.status ?? "unknown")"
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 }
@@ -132,19 +259,19 @@ struct CronJobRow: View {
 
     private func statusIcon(_ status: String) -> String {
         switch status.lowercased() {
-        case "success", "ok": return "checkmark.circle.fill"
-        case "failed", "error", "failure": return "xmark.circle.fill"
-        case "running": return "arrow.trianglehead.2.clockwise"
-        default: return "circle"
+        case "success", "ok": "checkmark.circle.fill"
+        case "failed", "error", "failure": "xmark.circle.fill"
+        case "running": "arrow.trianglehead.2.clockwise"
+        default: "circle"
         }
     }
 
     private func statusColor(_ status: String) -> Color {
         switch status.lowercased() {
-        case "success", "ok": return .green
-        case "failed", "error", "failure": return .red
-        case "running": return .blue
-        default: return .secondary
+        case "success", "ok": .green
+        case "failed", "error", "failure": .red
+        case "running": .blue
+        default: .secondary
         }
     }
 }
@@ -189,14 +316,14 @@ struct AddCronJobSheet: View {
                 Section("Delivery (optional)") {
                     TextField("Channel (e.g. telegram)", text: $deliveryChannel)
                         .autocorrectionDisabled()
-                        #if os(iOS)
+                    #if os(iOS)
                         .textInputAutocapitalization(.never)
-                        #endif
+                    #endif
                     TextField("Recipient / chat ID", text: $deliveryTo)
                         .autocorrectionDisabled()
-                        #if os(iOS)
+                    #if os(iOS)
                         .textInputAutocapitalization(.never)
-                        #endif
+                    #endif
                 }
                 Section("Options") {
                     Toggle("Delete job after run", isOn: $deleteAfterRun)
@@ -210,9 +337,13 @@ struct AddCronJobSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Add") {
                         let delivery: DeliveryConfig? = deliveryChannel.isEmpty ? nil :
-                            DeliveryConfig(mode: nil, channel: deliveryChannel,
-                                          to: deliveryTo.isEmpty ? nil : deliveryTo,
-                                          threadId: nil, bestEffort: nil)
+                            DeliveryConfig(
+                                mode: nil,
+                                channel: deliveryChannel,
+                                to: deliveryTo.isEmpty ? nil : deliveryTo,
+                                threadId: nil,
+                                bestEffort: nil
+                            )
                         onSave(
                             name.isEmpty ? nil : name,
                             schedule,
@@ -224,11 +355,14 @@ struct AddCronJobSheet: View {
                             delivery
                         )
                     }
-                    .disabled(schedule.isEmpty || (jobType == "agent" && prompt.isEmpty) || (jobType == "shell" && command.isEmpty))
+                    .disabled(schedule
+                        .isEmpty || (jobType == "agent" && prompt.isEmpty) || (jobType == "shell" && command.isEmpty))
                 }
             }
         }
+        #if os(iOS)
         .presentationDetents([.medium, .large])
+        #endif
     }
 }
 
@@ -265,9 +399,9 @@ struct EditCronJobSheet: View {
                     } else {
                         TextField("Shell command", text: $commandOrPrompt)
                             .autocorrectionDisabled()
-                            #if os(iOS)
+                        #if os(iOS)
                             .textInputAutocapitalization(.never)
-                            #endif
+                        #endif
                     }
                 }
             }
@@ -281,15 +415,18 @@ struct EditCronJobSheet: View {
                 }
             }
         }
+        #if os(iOS)
         .presentationDetents([.medium, .large])
+        #endif
     }
 }
 
 // MARK: - Detail View
 
 struct CronJobDetailView: View {
+    let server: ServerConnection
+    let authToken: String
     let job: CronJob
-    let viewModel: CronJobViewModel
     @State private var runs: [CronRun] = []
     @State private var isLoadingRuns = false
 
@@ -323,7 +460,10 @@ struct CronJobDetailView: View {
             }
             Section("Recent Runs") {
                 if isLoadingRuns {
-                    HStack { Spacer(); ProgressView(); Spacer() }
+                    HStack { Spacer()
+                        ProgressView()
+                        Spacer()
+                    }
                 } else if runs.isEmpty {
                     Text("No runs recorded").foregroundStyle(.secondary)
                 } else {
@@ -349,7 +489,8 @@ struct CronJobDetailView: View {
         .task {
             isLoadingRuns = true
             do {
-                runs = try await viewModel.client.listCronRuns(id: job.id, limit: 10)
+                let client = ManagementClient(baseURL: server.url, token: authToken)
+                runs = try await client.listCronRuns(id: job.id, limit: 10)
             } catch { /* ignore */ }
             isLoadingRuns = false
         }

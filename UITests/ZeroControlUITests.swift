@@ -451,6 +451,37 @@ final class ZeroControlUITests: XCTestCase {
         XCTAssert(backButton.waitForExistence(timeout: 8), "Job Detail must appear after tapping a cron job")
     }
 
+    // MARK: - Cron Settings
+
+    private func runCronSettingsTest(serverURL: String, serverName: String) throws {
+        guard isReachable(serverURL) else { throw XCTSkip("\(serverName) unreachable") }
+        navigateToServer(serverName)
+        clickNav("nav_cron_jobs")
+        expectNavBar("Cron Jobs")
+
+        let settingsBtn = app.buttons["cron_settings_button"].firstMatch
+        XCTAssert(settingsBtn.waitForExistence(timeout: 5), "Cron settings button must exist")
+        settingsBtn.click()
+
+        let closeBtn = app.buttons["Close"].firstMatch
+        XCTAssert(closeBtn.waitForExistence(timeout: 8), "Cron Settings sheet must appear (Close button)")
+        let hasEnabled = expectText("Enabled", timeout: 5)
+        let hasMaxHistory = expectText("Max run history", timeout: 3)
+        XCTAssert(hasEnabled || hasMaxHistory, "Cron Settings must show Enabled or Max run history")
+
+        closeBtn.click()
+        let cronJobsTitle = app.staticTexts.matching(NSPredicate(format: "label == 'Cron Jobs'")).firstMatch
+        XCTAssert(cronJobsTitle.waitForExistence(timeout: 5), "Must return to Cron Jobs after closing settings")
+    }
+
+    func testRadxaCronSettings() throws {
+        try runCronSettingsTest(serverURL: radxaURL, serverName: "Test Radxa")
+    }
+
+    func testDockerCronSettings() throws {
+        try runCronSettingsTest(serverURL: dockerURL, serverName: "Test Docker")
+    }
+
     // MARK: - Channels
 
     private func runChannelsTest(serverURL: String, serverName: String) throws {
