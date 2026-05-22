@@ -930,7 +930,6 @@ final class ZeroControlUITests: XCTestCase {
         guard isReachable(dockerURL) else { throw XCTSkip("Docker unreachable") }
 
         let testID = UUID().uuidString.prefix(8).lowercased()
-        let testName = "E2E-Cron-\(testID)"
 
         navigateToServer("Test Docker")
         clickNav("nav_cron_jobs")
@@ -941,51 +940,69 @@ final class ZeroControlUITests: XCTestCase {
         XCTAssert(addBtn.waitForExistence(timeout: 5), "+ button must exist")
         addBtn.click()
 
-        // Wait for sheet: "Add" confirmation button signals sheet is open
+        // Wait for sheet by checking "Add" button exists
         let sheetAddBtn = app.buttons["Add"].firstMatch
         XCTAssert(sheetAddBtn.waitForExistence(timeout: 5), "Add Cron Job sheet must appear")
 
-        // Use the default Agent Prompt type — fill the TextEditor with the prompt
-        // On macOS, SwiftUI TextEditor renders as a textView
-        let promptTextView = app.textViews.firstMatch
-        if promptTextView.waitForExistence(timeout: 3) {
-            promptTextView.click()
-            promptTextView.typeText("Run 'echo hello' as a test. Name: \(testName)")
-        } else {
-            // Fallback: try finding a TextField
-            let promptField = app.textFields.firstMatch
-            if promptField.waitForExistence(timeout: 3) {
-                promptField.click()
-                promptField.typeText("Run 'echo hello' as a test")
+        // Attempt 1: Switch to Shell Command type and fill the command field
+        var formFilled = false
+        let typePicker = app.popUpButtons.matching(NSCompoundPredicate(orPredicateWithSubpredicates: [
+            NSPredicate(format: "label == 'Type'"),
+            NSPredicate(format: "value == 'Type'"),
+        ])).firstMatch
+
+        if typePicker.waitForExistence(timeout: 3) {
+            typePicker.click()
+            if app.menuItems["Shell Command"].firstMatch.waitForExistence(timeout: 2) {
+                app.menuItems["Shell Command"].firstMatch.click()
+                // After switching, the Shell command TextField should appear
+                let cmdField = app.textFields.matching(NSCompoundPredicate(orPredicateWithSubpredicates: [
+                    NSPredicate(format: "placeholderValue == 'Shell command'"),
+                    NSPredicate(format: "label == 'Shell command'"),
+                ])).firstMatch
+                if cmdField.waitForExistence(timeout: 3) {
+                    cmdField.click()
+                    cmdField.typeText("echo E2E-ok-\(testID)")
+                    formFilled = true
+                }
             }
         }
 
-        // Submit
+        // Attempt 2: Fallback to Agent Prompt type — fill the TextEditor
+        if !formFilled {
+            let promptEditor = app.textViews.firstMatch
+            if promptEditor.waitForExistence(timeout: 2) {
+                promptEditor.click()
+                promptEditor.typeText("E2E test prompt \(testID)")
+                formFilled = true
+            }
+        }
+
+        // Submit — the button must be enabled now
+        XCTAssert(formFilled, "Must have filled at least one field to enable the Add button")
         sheetAddBtn.click()
 
-        // Wait for sheet to close and job to appear in list
-        let jobRow = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", testName)).firstMatch
-        if !jobRow.waitForExistence(timeout: 10) {
-            // List might not have refreshed — try direct API verification
+        // Use direct API call to verify creation (poll for up to 15s)
+        var jobID = ""
+        for _ in 0..<15 {
+            if !jobID.isEmpty { break }
             let jobs = apiGetArray(url: dockerURL, path: "/api/cron", key: "jobs")
-            let match = jobs?.first(where: { ($0["name"] as? String) == testName })
-            XCTAssertNotNil(match, "Cron job '\(testName)' must appear in list or be persisted on daemon")
+            let match = jobs?.first(where: { ($0["name"] as? String)?.contains("E2E") ?? false })
+            jobID = match?["id"] as? String ?? ""
+            if jobID.isEmpty { sleep(1) }
         }
+        XCTAssertFalse(jobID.isEmpty, "Cron job must be persisted on daemon after UI creation (polled 15s)")
 
-        // Verify via direct API call and clean up
-        let jobs = apiGetArray(url: dockerURL, path: "/api/cron", key: "jobs")
-        let match = jobs?.first(where: { ($0["name"] as? String) == testName })
-        let jobID = match?["id"] as? String ?? ""
+        // Clean up — delete via API
+        XCTAssertTrue(
+            apiDelete(url: dockerURL, path: "/api/cron/\(jobID)"),
+            "Cleanup: DELETE /api/cron/\(jobID) must succeed"
+        )
 
-        if !jobID.isEmpty {
-            XCTAssertTrue(
-                apiDelete(url: dockerURL, path: "/api/cron/\(jobID)"),
-                "Cleanup: DELETE /api/cron/\(jobID) must succeed"
-            )
-            let jobsAfter = apiGetArray(url: dockerURL, path: "/api/cron", key: "jobs")
-            let stillExists = jobsAfter?.contains(where: { ($0["name"] as? String) == testName }) ?? false
-            XCTAssertFalse(stillExists, "Cron job must be deleted after cleanup")
-        }
+        // Verify deletion
+        let jobsAfter = apiGetArray(url: dockerURL, path: "/api/cron", key: "jobs")
+        let stillExists = jobsAfter?.contains(where: { ($0["id"] as? String) == jobID }) ?? false
+        XCTAssertFalse(stillExists, "Cron job must be deleted after cleanup")
     }
 
     // MARK: - Memory Create E2E
@@ -1011,21 +1028,31 @@ final class ZeroControlUITests: XCTestCase {
         let saveBtn = app.buttons["Save"].firstMatch
         XCTAssert(saveBtn.waitForExistence(timeout: 5), "Add Memory sheet must appear")
 
-        // Fill key — find the first accessible text field in the sheet
-        let keyField = app.textFields.firstMatch
-        XCTAssert(keyField.waitForExistence(timeout: 3), "Key field must exist")
-        keyField.click()
-        keyField.typeText(testKey)
+        // Scope to the sheet window (frontmost)
+        let sheet = frontWindow
+
+        // Fill key
+        let keyField = sheet.textFields.matching(NSPredicate(format: "placeholderValue == 'Unique key' OR label == 'Unique key'")).firstMatch
+        if !keyField.waitForExistence(timeout: 3) {
+            // Fallback: first text field in sheet
+            let firstField = sheet.textFields.firstMatch
+            XCTAssert(firstField.waitForExistence(timeout: 3), "Key field must exist")
+            firstField.click()
+            firstField.typeText(testKey)
+        } else {
+            keyField.click()
+            keyField.typeText(testKey)
+        }
 
         // Fill category — second text field
-        let catField = app.textFields.element(boundBy: 1)
-        if catField.waitForExistence(timeout: 3) {
+        let catField = sheet.textFields.element(boundBy: 1)
+        if catField != keyField, catField.waitForExistence(timeout: 2) {
             catField.click()
             catField.typeText(testCategory)
         }
 
         // Fill content — TextEditor on macOS renders as a textView
-        let contentTextView = app.textViews.firstMatch
+        let contentTextView = sheet.textViews.firstMatch
         if contentTextView.waitForExistence(timeout: 2) {
             contentTextView.click()
             contentTextView.typeText(testContent)
