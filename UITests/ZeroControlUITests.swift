@@ -875,4 +875,210 @@ final class ZeroControlUITests: XCTestCase {
     func testDockerConfigExplorer() throws {
         try runConfigExplorerTest(serverURL: dockerURL, serverName: "Test Docker")
     }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  E2E DATA CREATION TESTS
+    // ═══════════════════════════════════════════════════════════════════
+    //
+    //  These tests create data through the ZeroControl UI on vdsmacbookair,
+    //  verify it propagates to the ZeroClaw daemon on vdsmini, then clean up.
+    //  They validate the full stack: XCTest → ZeroControl UI →
+    //  ManagementClient → HTTP → ZeroClaw API → persistence.
+    //
+    // ═══════════════════════════════════════════════════════════════════
+
+    // MARK: - E2E Helpers
+
+    /// Synchronous HTTP DELETE. Returns true on 2xx.
+    private func apiDelete(url: String, path: String) -> Bool {
+        guard let url = URL(string: "\(url)\(path)") else { return false }
+        var req = URLRequest(url: url)
+        req.httpMethod = "DELETE"
+        req.timeoutInterval = 10
+        let sem = DispatchSemaphore(value: 0)
+        var ok = false
+        URLSession.shared.dataTask(with: req) { _, resp, _ in
+            if let http = resp as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) { ok = true }
+            sem.signal()
+        }.resume()
+        _ = sem.wait(timeout: .now() + 10)
+        return ok
+    }
+
+    /// Synchronous HTTP GET, returns parsed JSON array from a key.
+    private func apiGetArray(url: String, path: String, key: String) -> [[String: Any]]? {
+        guard let url = URL(string: "\(url)\(path)") else { return nil }
+        let sem = DispatchSemaphore(value: 0)
+        var result: [[String: Any]]?
+        URLSession.shared.dataTask(with: url) { data, _, _ in
+            if
+                let data,
+                let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                let arr = json[key] as? [[String: Any]]
+            {
+                result = arr
+            }
+            sem.signal()
+        }.resume()
+        _ = sem.wait(timeout: .now() + 10)
+        return result
+    }
+
+    // MARK: - Cron Job Create E2E
+
+    func testDockerCronJobCreateE2E() throws {
+        guard isReachable(dockerURL) else { throw XCTSkip("Docker unreachable") }
+
+        let testID = UUID().uuidString.prefix(8).lowercased()
+        let testName = "E2E-Cron-\(testID)"
+        let testCommand = "echo E2E-test-ok"
+
+        navigateToServer("Test Docker")
+        clickNav("nav_cron_jobs")
+        expectNavBar("Cron Jobs")
+
+        // Tap + to open Add Cron Job sheet
+        let addBtn = app.buttons["add_cron_button"].firstMatch
+        XCTAssert(addBtn.waitForExistence(timeout: 5), "+ button must exist")
+        addBtn.click()
+
+        // Wait for sheet: "Add" confirmation button signals sheet is open
+        let sheetAddBtn = app.buttons["Add"].firstMatch
+        XCTAssert(sheetAddBtn.waitForExistence(timeout: 5), "Add Cron Job sheet must appear")
+
+        // Fill name
+        let nameField = app.textFields["Name (optional)"].firstMatch
+        XCTAssert(nameField.waitForExistence(timeout: 3))
+        nameField.click()
+        nameField.typeText(testName)
+
+        // Switch type to Shell Command
+        let typePicker = app.popUpButtons["Type"].firstMatch
+        if typePicker.waitForExistence(timeout: 3) {
+            typePicker.click()
+            let shellItem = app.menuItems["Shell Command"].firstMatch
+            if shellItem.waitForExistence(timeout: 2) {
+                shellItem.click()
+            }
+        }
+
+        // Fill shell command
+        let cmdField = app.textFields["Shell command"].firstMatch
+        if cmdField.waitForExistence(timeout: 3) {
+            cmdField.click()
+            cmdField.typeText(testCommand)
+        }
+
+        // Submit
+        sheetAddBtn.click()
+
+        // Wait for sheet to close and job to appear in list
+        let jobRow = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", testName)).firstMatch
+        XCTAssert(
+            jobRow.waitForExistence(timeout: 10),
+            "Created cron job '\(testName)' must appear in list"
+        )
+
+        // Verify via direct API call to the daemon
+        let jobs = apiGetArray(url: dockerURL, path: "/api/cron", key: "jobs")
+        let match = jobs?.first(where: { ($0["name"] as? String) == testName })
+        XCTAssertNotNil(match, "Cron job '\(testName)' must be persisted on the daemon (GET /api/cron)")
+        let jobID = match?["id"] as? String ?? ""
+
+        // Clean up — delete via API
+        if !jobID.isEmpty {
+            XCTAssertTrue(
+                apiDelete(url: dockerURL, path: "/api/cron/\(jobID)"),
+                "Cleanup: DELETE /api/cron/\(jobID) must succeed"
+            )
+
+            // Verify deletion
+            let jobsAfter = apiGetArray(url: dockerURL, path: "/api/cron", key: "jobs")
+            let stillExists = jobsAfter?.contains(where: { ($0["name"] as? String) == testName }) ?? false
+            XCTAssertFalse(stillExists, "Cron job must be deleted after cleanup")
+        }
+    }
+
+    // MARK: - Memory Create E2E
+
+    func testDockerMemoryCreateE2E() throws {
+        guard isReachable(dockerURL) else { throw XCTSkip("Docker unreachable") }
+
+        let testID = UUID().uuidString.prefix(8).lowercased()
+        let testKey = "e2e-test-\(testID)"
+        let testContent = "E2E memory entry created by ZeroControl UI test"
+        let testCategory = "e2e-test"
+
+        navigateToServer("Test Docker")
+        clickNav("nav_memory")
+        expectNavBar("Memory")
+
+        // Tap + to open Add Memory sheet
+        let addBtn = app.buttons["add_memory_button"].firstMatch
+        XCTAssert(addBtn.waitForExistence(timeout: 5), "+ button must exist")
+        addBtn.click()
+
+        // Wait for sheet
+        let saveBtn = app.buttons["Save"].firstMatch
+        XCTAssert(saveBtn.waitForExistence(timeout: 5), "Add Memory sheet must appear")
+
+        // Fill key
+        let keyField = app.textFields["Unique key"].firstMatch
+        XCTAssert(keyField.waitForExistence(timeout: 3))
+        keyField.click()
+        keyField.typeText(testKey)
+
+        // Fill category
+        let catField = app.textFields["e.g. fact, preference"].firstMatch
+        XCTAssert(catField.waitForExistence(timeout: 3))
+        catField.click()
+        catField.typeText(testCategory)
+
+        // Fill content — TextEditor on macOS may be a textView or scrollView
+        // Try textViews first, then textFields as fallback
+        let contentTextView = app.textViews.firstMatch
+        if contentTextView.waitForExistence(timeout: 2) {
+            contentTextView.click()
+            contentTextView.typeText(testContent)
+        } else {
+            // Fallback: try finding a text field inside the sheet
+            let contentField = app.textFields.matching(NSPredicate(format: "placeholderValue == %@", "")).firstMatch
+            if contentField.waitForExistence(timeout: 2) {
+                contentField.click()
+                contentField.typeText(testContent)
+            }
+        }
+
+        // Submit
+        saveBtn.click()
+
+        // Wait for entry to appear in list
+        let entryLabel = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", testKey)).firstMatch
+        XCTAssert(
+            entryLabel.waitForExistence(timeout: 10),
+            "Created memory entry '\(testKey)' must appear in list"
+        )
+
+        // Verify via direct API call
+        let entries = apiGetArray(url: dockerURL, path: "/api/memory", key: "entries")
+        let match = entries?.first(where: { ($0["key"] as? String) == testKey })
+        XCTAssertNotNil(match, "Memory entry '\(testKey)' must be persisted on daemon (GET /api/memory)")
+        let storedContent = match?["content"] as? String ?? ""
+        XCTAssertTrue(
+            storedContent.contains("E2E memory entry"),
+            "Stored content must match what was sent via UI"
+        )
+
+        // Clean up — delete via API
+        let encodedKey = testKey.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? testKey
+        XCTAssertTrue(
+            apiDelete(url: dockerURL, path: "/api/memory/\(encodedKey)"),
+            "Cleanup: DELETE /api/memory/\(encodedKey) must succeed"
+        )
+
+        // Verify deletion
+        let entriesAfter = apiGetArray(url: dockerURL, path: "/api/memory", key: "entries")
+        let stillExists = entriesAfter?.contains(where: { ($0["key"] as? String) == testKey }) ?? false
+        XCTAssertFalse(stillExists, "Memory entry must be deleted after cleanup")
+    }
 }

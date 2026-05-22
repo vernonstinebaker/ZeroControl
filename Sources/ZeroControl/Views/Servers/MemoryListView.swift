@@ -84,6 +84,7 @@ struct MemoryListView: View {
             }
             ToolbarItem(placement: .automatic) {
                 Button { showAddSheet = true } label: { Image(systemName: "plus") }
+                    .accessibilityIdentifier("add_memory_button")
             }
         }
         .refreshable { await load() }

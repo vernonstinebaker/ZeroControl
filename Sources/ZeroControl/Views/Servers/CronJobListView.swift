@@ -52,6 +52,7 @@ struct CronJobListView: View {
         .toolbar {
             ToolbarItem(placement: .automatic) {
                 Button { showAddSheet = true } label: { Image(systemName: "plus") }
+                    .accessibilityIdentifier("add_cron_button")
             }
             ToolbarItem(placement: .automatic) {
                 Button { showSettings = true } label: { Image(systemName: "gearshape") }
