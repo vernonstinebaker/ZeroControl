@@ -188,32 +188,26 @@ no UI to browse it. Currently only individual properties are shown.
 
 ---
 
-## Phase 6: Channel Enable/Disable Toggle
+## Phase 6: Channel Enable/Disable Toggle (✓ Complete)
 
-**API:** No dedicated toggle endpoint — uses `PUT /api/config/prop` with
-path `channels.<name>.enabled`
+**API:** `PUT /api/config/prop` with path `channels.<name>.enabled` and value `true`/`false`
 
-**Gap:** `ChannelStatusListView` is read-only. Users should be able to enable/disable
-channels from the UI.
+**Gap:** `ChannelStatusListView` was read-only. Users can now enable/disable channels.
 
-**Tasks:**
+| Step | Status | Detail |
+|---|---|---|
+| 6.1 | ✓ | Add `setChannelEnabled(name:enabled:)` to `ManagementClient` — delegates to `setConfigProperty` |
+| 6.2 | ✓ | Add Toggle to each `ChannelStatusListView` row — Binding backed by API call, progress indicator during toggle, error display |
+| 6.3 | ✓ | Write `testDockerChannelToggleE2E` — UI toggle discord.default, verify via API, toggle back, verify restoration |
+| 6.4 | ✓ | Existing channel test + management links test pass |
+| 6.5 | ✓ | `swiftformat --lint .` + `swiftlint --strict` clean |
+| 6.6 | ✓ | Commit + push |
 
-1. **Add `setChannelEnabled(name:enabled:)` to `ManagementClient`**
-   ```swift
-   func setChannelEnabled(name: String, enabled: Bool) async throws
-   ```
+### Files changed
 
-2. **Write UI test** (`testRadxaChannelToggle`)
-   - Navigate to channels, toggle the first channel
-   - Assert the toggle changes state
-
-3. **Add Toggle to `ChannelStatusListView` rows**
-   - Each channel row gets a Toggle or Button to enable/disable
-   - Shows current state from API
-   - Calls `setConfigProperty` on toggle
-
-4. **Quality gate:** `testRadxaChannelToggle` passes, existing channel test passes
-5. **Commit + push:** `phase 6: add channel enable/disable toggle`
+- `Sources/ZeroControl/Models/ManagementClient.swift` — added `setChannelEnabled()`
+- `Sources/ZeroControl/Views/Servers/ChannelStatusListView.swift` — added Toggle per row with API-backed binding
+- `UITests/ZeroControlUITests.swift` — added channel toggle E2E test
 
 ---
 
@@ -312,7 +306,7 @@ Each of these becomes a future phase when the daemon ships support for the endpo
 [x] Phase 3: Session Search & Active Session Panel
 [x] Phase 4: Config Tree Explorer
 [x] Phase 5: Memory Search & Category Filter
-[ ] Phase 6: Channel Enable/Disable Toggle
+[x] Phase 6: Channel Enable/Disable Toggle
 [ ] Phase 7: Daemon Admin Actions (Restart / Shutdown)
 [ ] Phase 8: Aggregate Dashboard Metrics
 [ ] Phase 9: Config Export/Import
