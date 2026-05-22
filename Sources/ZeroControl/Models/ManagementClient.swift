@@ -163,16 +163,20 @@ final class ManagementClient: Sendable {
     }
 
     func readSkill(bundle: String, name: String) async throws -> SkillDetail {
-        guard let b = bundle.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
-              let n = name.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else {
+        guard
+            let b = bundle.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
+            let n = name.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else
+        {
             throw ManagementError.invalidURL
         }
         return try await get("/api/skills/bundles/\(b)/skills/\(n)")
     }
 
     func updateSkill(bundle: String, name: String, body: SkillPutBody) async throws {
-        guard let b = bundle.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
-              let n = name.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else {
+        guard
+            let b = bundle.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
+            let n = name.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else
+        {
             throw ManagementError.invalidURL
         }
         let data = try JSONEncoder().encode(body)
@@ -180,11 +184,20 @@ final class ManagementClient: Sendable {
     }
 
     func deleteSkill(bundle: String, name: String, purge: Bool = false) async throws {
-        guard let b = bundle.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
-              let n = name.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else {
+        guard
+            let b = bundle.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
+            let n = name.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else
+        {
             throw ManagementError.invalidURL
         }
         try await deleteData("/api/skills/bundles/\(b)/skills/\(n)?purge=\(purge)")
+    }
+
+    // MARK: - Tool Catalog
+
+    func fetchToolCatalog() async throws -> [ToolDefinition] {
+        let resp: ToolCatalogResponse = try await get("/api/tools")
+        return resp.tools
     }
 
     // MARK: - Cost
@@ -203,7 +216,7 @@ final class ManagementClient: Sendable {
     // MARK: - Doctor
 
     func runDiagnostics() async throws -> DoctorReport {
-        return try await get("/api/doctor")
+        try await get("/api/doctor")
     }
 
     // MARK: - Devices
@@ -219,7 +232,7 @@ final class ManagementClient: Sendable {
     }
 
     func rotateDeviceToken(id: String) async throws -> DeviceTokenRotateResponse {
-        return try await post("/api/devices/\(id)/token/rotate")
+        try await post("/api/devices/\(id)/token/rotate")
     }
 
     // MARK: - Agent Aliases
@@ -256,7 +269,12 @@ final class ManagementClient: Sendable {
         return try await get(path)
     }
 
-    func writePersonalityFile(filename: String, content: String, agent: String? = nil, expectedMtimeMs: Int64? = nil) async throws -> PersonalityPutResponse {
+    func writePersonalityFile(
+        filename: String,
+        content: String,
+        agent: String? = nil,
+        expectedMtimeMs: Int64? = nil
+    ) async throws -> PersonalityPutResponse {
         var path = "/api/personality/\(filename.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? filename)"
         if let a = agent { path += "?agent=\(a.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? a)" }
         let body = PersonalityPutBody(content: content, expectedMtimeMs: expectedMtimeMs)
@@ -267,13 +285,25 @@ final class ManagementClient: Sendable {
 
     // MARK: - Logs
 
-    func fetchLogs(since: String? = nil, limit: Int? = nil, action: String? = nil, category: String? = nil, severityMin: String? = nil, q: String? = nil, hideInternal: Bool? = nil) async throws -> LogsResponse {
+    func fetchLogs(
+        since: String? = nil,
+        limit: Int? = nil,
+        action: String? = nil,
+        category: String? = nil,
+        severityMin: String? = nil,
+        q: String? = nil,
+        hideInternal: Bool? = nil
+    ) async throws -> LogsResponse {
         var path = "/api/logs"
         var qs: [String] = []
         if let s = since { qs.append("since_ts=\(s)") }
         if let l = limit { qs.append("limit=\(l)") }
-        if let a = action { qs.append("action=\(a.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? a)") }
-        if let c = category { qs.append("category=\(c.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? c)") }
+        if let a = action {
+            qs.append("action=\(a.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? a)")
+        }
+        if let c = category {
+            qs.append("category=\(c.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? c)")
+        }
         if let s = severityMin { qs.append("severity_min=\(s)") }
         if let qu = q { qs.append("q=\(qu.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? qu)") }
         if let h = hideInternal { qs.append("hide_internal=\(h)") }
@@ -314,9 +344,18 @@ final class ManagementClient: Sendable {
     func listMemory(query: String? = nil, category: String? = nil, agent: String? = nil) async throws -> [MemoryEntry] {
         var path = "/api/memory"
         var params: [String] = []
-        if let query { params.append("query=\(query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? query)") }
-        if let category { params.append("category=\(category.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? category)") }
-        if let agent { params.append("agent=\(agent.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? agent)") }
+        if let query {
+            params.append("query=\(query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? query)")
+        }
+        if let category {
+            params
+                .append(
+                    "category=\(category.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? category)"
+                )
+        }
+        if let agent {
+            params.append("agent=\(agent.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? agent)")
+        }
         if !params.isEmpty { path += "?\(params.joined(separator: "&"))" }
         let resp: MemoryListResponse = try await get(path)
         return resp.entries

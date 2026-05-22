@@ -14,7 +14,7 @@ struct ZeroControlApp: App {
         }
         .defaultSize(width: 900, height: 600)
         #if os(macOS)
-        .windowToolbarStyle(.unified(showsTitle: false))
+            .windowToolbarStyle(.unified(showsTitle: false))
         #endif
     }
 }
@@ -189,15 +189,14 @@ struct ServersView: View {
         // undefined behaviour (causes navigation hangs). On macOS, NavigationSplitView
         // does not supply a stack for its detail pane, so we need one here.
         #if os(macOS)
-        NavigationStack {
-            serversContent
-        }
+            NavigationStack {
+                serversContent
+            }
         #else
-        serversContent
+            serversContent
         #endif
     }
 
-    @ViewBuilder
     private var serversContent: some View {
         Group {
             if viewModel.serverManager.servers.isEmpty {
@@ -289,13 +288,13 @@ struct SidebarServerRow: View {
     private var healthTint: Color {
         switch health {
         case .healthy:
-            return .green
+            .green
         case .degraded:
-            return .yellow
+            .yellow
         case .offline:
-            return .red
+            .red
         case .unknown:
-            return .secondary.opacity(0.45)
+            .secondary.opacity(0.45)
         }
     }
 }
@@ -501,13 +500,13 @@ struct DashboardStoplight: View {
     private var activeIndex: Int {
         switch health {
         case .healthy:
-            return 2
+            2
         case .degraded:
-            return 1
+            1
         case .offline:
-            return 0
+            0
         case .unknown:
-            return -1
+            -1
         }
     }
 }
@@ -595,10 +594,10 @@ struct EditServerSheet: View {
                     TextField("Name (optional)", text: $name)
                         .accessibilityLabel("Server name")
                     TextField("URL", text: $url)
-                        #if os(iOS)
+                    #if os(iOS)
                         .textInputAutocapitalization(.never)
                         .keyboardType(.URL)
-                        #endif
+                    #endif
                         .autocorrectionDisabled()
                         .accessibilityLabel("Server URL")
                 } header: {
@@ -626,27 +625,27 @@ struct EditServerSheet: View {
             .formStyle(.grouped)
             .navigationTitle("Edit Server")
             #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
+                .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        var updated = server
-                        updated.name = name
-                        if updated.url != url {
-                            updated.url = url
-                            updated.authToken = nil
-                            UserDefaults.standard.removeObject(forKey: "authToken_\(server.url)")
-                        }
-                        viewModel.serverManager.update(updated)
-                        dismiss()
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { dismiss() }
                     }
-                    .disabled(url.isEmpty)
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save") {
+                            var updated = server
+                            updated.name = name
+                            if updated.url != url {
+                                updated.url = url
+                                updated.authToken = nil
+                                UserDefaults.standard.removeObject(forKey: "authToken_\(server.url)")
+                            }
+                            viewModel.serverManager.update(updated)
+                            dismiss()
+                        }
+                        .disabled(url.isEmpty)
+                    }
                 }
-            }
         }
         #if os(macOS)
         .frame(width: 420, height: 260)
@@ -669,36 +668,38 @@ struct AddServerSheet: View {
                     TextField("Name (optional)", text: $name)
                         .accessibilityLabel("Server name")
                     TextField("URL", text: $url)
-                        #if os(iOS)
+                    #if os(iOS)
                         .textInputAutocapitalization(.never)
                         .keyboardType(.URL)
-                        #endif
+                    #endif
                         .autocorrectionDisabled()
                         .accessibilityLabel("Server URL")
                 } header: {
                     Text("Server")
                 } footer: {
-                    Text("Enter the full ZeroClaw URL manually (for example, http://radxa:8080 or your Tailscale address).")
+                    Text(
+                        "Enter the full ZeroClaw URL manually (for example, http://radxa:8080 or your Tailscale address)."
+                    )
                 }
             }
             .formStyle(.grouped)
             .navigationTitle("Add Server")
             #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
+                .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { showAddSheet = false }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") {
-                        let server = ServerConnection(name: name, url: url)
-                        viewModel.addServer(server)
-                        showAddSheet = false
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { showAddSheet = false }
                     }
-                    .disabled(url.isEmpty)
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Add") {
+                            let server = ServerConnection(name: name, url: url)
+                            viewModel.addServer(server)
+                            showAddSheet = false
+                        }
+                        .disabled(url.isEmpty)
+                    }
                 }
-            }
         }
         #if os(macOS)
         .frame(width: 420, height: 380)
@@ -715,7 +716,13 @@ struct ServerCard: View {
     let isSelectedForChat: Bool
     @State private var showDeleteConfirmation = false
 
-    init(server: ServerConnection, viewModel: ChatViewModel, statusVM: ServerStatusViewModel, onTap: @escaping () -> Void, onEdit: @escaping () -> Void) {
+    init(
+        server: ServerConnection,
+        viewModel: ChatViewModel,
+        statusVM: ServerStatusViewModel,
+        onTap: @escaping () -> Void,
+        onEdit: @escaping () -> Void
+    ) {
         self.server = server
         self.viewModel = viewModel
         self.statusVM = statusVM
@@ -752,7 +759,7 @@ struct ServerCard: View {
                     if isSelectedForChat {
                         HStack(spacing: 8) {
                             Text(viewModel.isReconnecting ? "Reconnecting…" :
-                                  viewModel.isConnected ? "Connected" : "Offline")
+                                viewModel.isConnected ? "Connected" : "Offline")
                                 .font(.caption.weight(.medium))
                                 .foregroundStyle(viewModel.isConnected ? .green : .secondary)
                             if viewModel.isConnected, !viewModel.displayModel.isEmpty {
@@ -811,19 +818,19 @@ struct ServerCard: View {
         if isSelectedForChat, viewModel.isConnected { return .green }
         if isSelectedForChat { return .yellow }
         switch statusVM.statuses[server.id] {
-        case .healthy:              return .green
-        case .degraded:             return .orange
-        case .offline:              return .red
-        case .unknown, .none:       return effectiveToken != nil ? .blue : .gray
+        case .healthy: return .green
+        case .degraded: return .orange
+        case .offline: return .red
+        case .unknown, .none: return effectiveToken != nil ? .blue : .gray
         }
     }
 
     private func healthLabelColor(_ status: ServerHealthStatus) -> Color {
         switch status {
-        case .healthy:  return .green
-        case .degraded: return .orange
-        case .offline:  return .secondary
-        case .unknown:  return .secondary
+        case .healthy: .green
+        case .degraded: .orange
+        case .offline: .secondary
+        case .unknown: .secondary
         }
     }
 }
@@ -913,7 +920,10 @@ struct ServerDetailView: View {
             if managementToken != nil {
                 Section("Server Info") {
                     if isLoadingInfo {
-                        HStack { Spacer(); ProgressView(); Spacer() }
+                        HStack { Spacer()
+                            ProgressView()
+                            Spacer()
+                        }
                     } else if health != nil || status != nil {
                         if let version = status?.version {
                             LabeledContent("Version", value: version).font(.callout)
@@ -985,6 +995,10 @@ struct ServerDetailView: View {
                         settingsRow("Skills", icon: "book.closed", color: .brown)
                     }
                     .accessibilityIdentifier("nav_skills")
+                    NavigationLink(destination: ToolCatalogView(server: server, authToken: token)) {
+                        settingsRow("Tool Catalog", icon: "wrench.adjustable", color: .gray)
+                    }
+                    .accessibilityIdentifier("nav_tools")
                 }
                 Section("System") {
                     NavigationLink(destination: CostSummaryView(server: server, authToken: token)) {
@@ -1147,17 +1161,17 @@ struct ChatTabView: View {
 
     private var chatLeadingToolbarPlacement: ToolbarItemPlacement {
         #if os(macOS)
-        .navigation
+            .navigation
         #else
-        .topBarLeading
+            .topBarLeading
         #endif
     }
 
     private var chatTrailingToolbarPlacement: ToolbarItemPlacement {
         #if os(macOS)
-        .primaryAction
+            .primaryAction
         #else
-        .topBarTrailing
+            .topBarTrailing
         #endif
     }
 }

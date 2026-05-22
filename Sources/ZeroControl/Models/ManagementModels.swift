@@ -67,11 +67,11 @@ struct PropValue: @unchecked Sendable, Equatable {
     let boolValue: Bool?
 
     init(_ value: Any) {
-        self.raw = value
-        self.intValue = value as? Int
-        self.doubleValue = value as? Double
-        self.stringValue = value as? String
-        self.boolValue = value as? Bool
+        raw = value
+        intValue = value as? Int
+        doubleValue = value as? Double
+        stringValue = value as? String
+        boolValue = value as? Bool
     }
 
     static func == (lhs: PropValue, rhs: PropValue) -> Bool {
@@ -238,7 +238,9 @@ struct SkillBundle: Codable, Identifiable {
     let directory: String
     let include: [String]?
     let exclude: [String]?
-    var id: String { alias }
+    var id: String {
+        alias
+    }
 }
 
 struct SkillBundlesResponse: Codable { let bundles: [SkillBundle] }
@@ -248,7 +250,9 @@ struct SkillSummary: Codable, Identifiable {
     let name: String
     let directory: String
     let frontmatter: SkillFrontmatter?
-    var id: String { "\(bundle)/\(name)" }
+    var id: String {
+        "\(bundle)/\(name)"
+    }
 }
 
 struct SkillListResponse: Codable { let skills: [SkillSummary] }
@@ -337,10 +341,15 @@ struct DiagResult: Codable, Identifiable {
     let severity: String
     let category: String
     let message: String
-    var id: String { "\(severity)/\(category)/\(message)" }
+    var id: String {
+        "\(severity)/\(category)/\(message)"
+    }
 }
 
-struct DiagSummary: Codable { let ok: Int; let warnings: Int; let errors: Int }
+struct DiagSummary: Codable { let ok: Int
+    let warnings: Int
+    let errors: Int
+}
 
 struct DoctorReport: Codable {
     let results: [DiagResult]?
@@ -376,7 +385,8 @@ struct DeviceDeleteResponse: Codable {
     let message: String?
     let deviceId: String?
     enum CodingKeys: String, CodingKey {
-        case message; case deviceId = "device_id"
+        case message
+        case deviceId = "device_id"
     }
 }
 
@@ -385,7 +395,9 @@ struct DeviceTokenRotateResponse: Codable {
     let pairingCode: String?
     let message: String?
     enum CodingKeys: String, CodingKey {
-        case message; case deviceId = "device_id"; case pairingCode = "pairing_code"
+        case message
+        case deviceId = "device_id"
+        case pairingCode = "pairing_code"
     }
 }
 
@@ -395,7 +407,8 @@ struct PersonalityIndex: Codable {
     let files: [PersonalityIndexEntry]
     let maxChars: Int?
     enum CodingKeys: String, CodingKey {
-        case files; case maxChars = "max_chars"
+        case files
+        case maxChars = "max_chars"
     }
 }
 
@@ -405,7 +418,8 @@ struct PersonalityIndexEntry: Codable {
     let size: UInt64?
     let mtimeMs: Int64?
     enum CodingKeys: String, CodingKey {
-        case filename, exists, size; case mtimeMs = "mtime_ms"
+        case filename, exists, size
+        case mtimeMs = "mtime_ms"
     }
 }
 
@@ -416,7 +430,8 @@ struct PersonalityFileResponse: Codable {
     let truncated: Bool?
     var mtimeMs: Int64?
     enum CodingKeys: String, CodingKey {
-        case filename, content, exists, truncated; case mtimeMs = "mtime_ms"
+        case filename, content, exists, truncated
+        case mtimeMs = "mtime_ms"
     }
 }
 
@@ -424,7 +439,8 @@ struct PersonalityPutBody: Codable {
     let content: String
     let expectedMtimeMs: Int64?
     enum CodingKeys: String, CodingKey {
-        case content; case expectedMtimeMs = "expected_mtime_ms"
+        case content
+        case expectedMtimeMs = "expected_mtime_ms"
     }
 }
 
@@ -432,7 +448,70 @@ struct PersonalityPutResponse: Codable {
     let bytesWritten: UInt64?
     let mtimeMs: Int64?
     enum CodingKeys: String, CodingKey {
-        case bytesWritten = "bytes_written"; case mtimeMs = "mtime_ms"
+        case bytesWritten = "bytes_written"
+        case mtimeMs = "mtime_ms"
+    }
+}
+
+// MARK: - Tool Catalog Models
+
+struct ToolCatalogResponse: Codable {
+    let tools: [ToolDefinition]
+}
+
+struct ToolDefinition: Codable, Identifiable {
+    let name: String
+    let description: String
+    let parameters: ToolParameterSchema
+
+    var id: String {
+        name
+    }
+}
+
+struct ToolParameterSchema: Codable {
+    let type: String
+    let properties: [String: ToolParameterProperty]?
+    let required: [String]?
+}
+
+struct ToolParameterProperty: Codable {
+    let type: String?
+    let description: String?
+    let defaultValue: LossyValue?
+    let enumValues: [String]?
+
+    enum CodingKeys: String, CodingKey {
+        case type, description
+        case defaultValue = "default"
+        case enumValues = "enum"
+    }
+}
+
+/// Wrapper that decodes any JSON value into a printable string representation.
+struct LossyValue: Codable {
+    let description: String
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let v = try? c.decode(Bool.self) { description = v ? "true" : "false"
+            return
+        }
+        if let v = try? c.decode(Int.self) { description = String(v)
+            return
+        }
+        if let v = try? c.decode(Double.self) { description = String(v)
+            return
+        }
+        if let v = try? c.decode(String.self) { description = "\"\(v)\""
+            return
+        }
+        description = "nil"
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        try c.encode(description)
     }
 }
 
@@ -478,7 +557,7 @@ private struct AnyJSON: Decodable {
         else if let v = try? container.decode(Double.self) { value = v }
         else if let v = try? container.decode(Bool.self) { value = v }
         else if let v = try? container.decode([String: AnyJSON].self) { value = v.mapValues { $0.value } }
-        else if let v = try? container.decode([AnyJSON].self) { value = v.map { $0.value } }
+        else if let v = try? container.decode([AnyJSON].self) { value = v.map(\.value) }
         else { value = NSNull() }
     }
 }
@@ -490,7 +569,9 @@ struct CatalogProvider: Codable, Identifiable {
     let displayName: String
     let local: Bool
 
-    var id: String { name }
+    var id: String {
+        name
+    }
 
     enum CodingKeys: String, CodingKey {
         case name, local
@@ -529,7 +610,9 @@ struct SessionInfo: Codable, Identifiable {
     let channelId: String?
     let name: String?
 
-    var id: String { sessionId }
+    var id: String {
+        sessionId
+    }
 
     enum CodingKeys: String, CodingKey {
         case name
@@ -565,7 +648,9 @@ struct SessionMessage: Codable, Identifiable {
     let content: String?
     let timestamp: String?
 
-    var safeId: String { id ?? UUID().uuidString }
+    var safeId: String {
+        id ?? UUID().uuidString
+    }
 }
 
 struct SessionDeleteResponse: Codable {
@@ -624,7 +709,9 @@ struct ChannelInfo: Codable, Identifiable {
     let health: String?
     let messageCount: Int?
 
-    var id: String { name }
+    var id: String {
+        name
+    }
 
     enum CodingKeys: String, CodingKey {
         case name, type, alias, enabled, status, health

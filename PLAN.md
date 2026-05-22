@@ -1,489 +1,370 @@
-# PLAN.md — ZeroControl Future Phases (ALL COMPLETE)
+# ZeroControl — Development Plan
 
-## Architecture Philosophy
-
-ZeroControl is a management client for ZeroClaw instances, following NullClawUI's
-architecture (`~/Programming/Swift/NullClawUI`). ZeroClaw exposes two API surfaces:
-
-1. **ACP WebSocket** (`/acp`) — agent chat sessions (already implemented)
-2. **REST API** (`/api/*` + other endpoints) — configuration, management, monitoring
-
-All management views talk to ZeroClaw's REST API via `ManagementClient`.
-No MCP servers, providers, or tools are managed locally — they are configured on
-the ZeroClaw daemon and surfaced through the REST API.
+> **THIS FILE MUST BE KEPT UP TO DATE.** Mark phases complete as they finish.
+> After each phase: tests pass → commit → push. If a session is interrupted,
+> any agent can resume by reading this file and picking up the next incomplete phase.
 
 ---
-## Phase 4 — Agent Configuration (following NullClawUI AgentConfigView) ✅
 
-**Goal**: Edit agent parameters (model, temperature, limits, compaction) via REST API.
+## Quality Gates (Every Phase)
 
-**Endpoints**:
-- `GET /api/config/list?prefix=agents.<alias>` — list agent config properties
-- `PUT /api/config/prop` — `{path: "agents.default.model_provider", value: "..."}` to set individual properties
+1. **Write tests first** (UI or unit, as appropriate) before implementing the feature
+2. **All existing tests must pass** before the phase is considered done
+3. **`swiftformat --lint .`** — no formatting violations
+4. **`swiftlint --strict`** — no lint violations (suppress only with inline comments)
+5. **Commit** with conventional message: `phase N: <summary>`
+6. **Push** to remote
 
-**ManagementClient additions**:
-```swift
-func getAgentConfig(alias: String) async throws -> AgentConfig
-func setAgentProperty(path: String, value: String) async throws
-func reloadConfig() async throws
+If a phase introduces new source code files, add corresponding UI tests in
+`UITests/ZeroControlUITests.swift` following the existing patterns (Radxa + Docker).
+
+Test commands (run from project root on `vdsmacbookair`):
+```bash
+export DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer
+xcodebuild test -scheme ZeroControlUITests -destination 'platform=macOS' \
+  -only-testing:'ZeroControlUITests/ZeroControlUITests/testRadxaXXX' \
+  CODE_SIGN_IDENTITY='-' CODE_SIGNING_REQUIRED=NO CODE_SIGN_STYLE=Manual
 ```
 
-**UI**:
-- `AgentConfigView` — modeler on NullClawUI's version
-  - Model provider picker (reads from ACP initialize or `/api/config/list`)
-  - Temperature slider (0.0–2.0)
-  - Max tool iterations stepper (1–100)
-  - Message timeout stepper (30–3600s)
-  - Auto-compaction toggle + threshold stepper
-  - Hot-reload vs restart indicators per property
-- Accessible from `ServerDetailView` "Agent Config" link
-
-**Tests**: `AgentConfigViewModelTests` — fetch, set, reload, hot-reload detection.
-
----
-## Phase 5 — Autonomy & Safety (following NullClawUI AutonomyView) ✅
-
-**Goal**: Edit autonomy level, safety toggles, allowed commands.
-
-**Endpoints**:
-- `GET /api/config/list?prefix=risk_profiles` — read safety/autonomy config
-- `PUT /api/config/prop` — set individual properties
-
-**ManagementClient additions**:
-```swift
-func getAutonomyConfig() async throws -> AutonomyConfig
-func setAutonomyProperty(path: String, value: String) async throws
-```
-
-**UI**:
-- `AutonomyView`
-  - Level segmented picker (full/supervised/restricted) with risk badge colors
-  - Max actions/hour stepper
-  - Block high-risk commands toggle
-  - Require approval for medium-risk toggle
-  - Allowed commands chips editor (add/remove)
-
-**Tests**: `AutonomyViewModelTests` — load, save, validation.
-
----
-## Phase 6 — Cron Jobs (following NullClawUI CronJobListView) ✅
-
-**Goal**: Full CRUD for scheduled cron jobs.
-
-**Endpoints**:
-- `GET /api/cron` — list all cron jobs
-- `POST /api/cron` — add cron job
-- `GET /api/cron/{id}/runs` — list recent runs
-- `POST /api/cron/{id}/run` — trigger manual run
-- `PATCH /api/cron/{id}` — update cron job
-- `DELETE /api/cron/{id}` — remove cron job
-- `GET /api/cron/settings` — scheduler settings
-- `PATCH /api/cron/settings` — update scheduler settings
-
-**ManagementClient additions**:
-```swift
-func listCronJobs() async throws -> [CronJob]
-func createCronJob(_ job: CronJobCreate) async throws -> CronJob
-func updateCronJob(id: String, _ job: CronJobUpdate) async throws -> CronJob
-func deleteCronJob(id: String) async throws
-func runCronJob(id: String) async throws -> CronRunResult
-func listCronRuns(id: String, limit: Int) async throws -> [CronRun]
-func getCronSettings() async throws -> CronSettings
-func patchCronSettings(_ settings: CronSettingsPatch) async throws
-```
-
-**UI**:
-- `CronJobListView`
-  - List with status icon, name, schedule expression, next run
-  - Swipe actions: Run Now, Pause/Resume, Delete
-  - Tap to edit → `EditCronJobSheet`
-  - "+" add button → `AddCronJobSheet`
-- `AddCronJobSheet` / `EditCronJobSheet`
-  - Job name, cron expression (with human-readable preview)
-  - Job type: Agent Prompt / Shell Command
-  - Prompt/command text editor
-  - Model override picker
-  - One-shot toggle
-  - Delivery channel + recipient fields
-- `CronRunHistoryView` — recent runs for a specific job
-- Accessible from `ServerDetailView` "Cron Jobs" link
-
-**Tests**: `CronJobViewModelTests` — full CRUD lifecycle, pause/resume, run-now.
-
----
-## Phase 7 — Channels (following NullClawUI ChannelStatusListView) ✅
-
-**Goal**: View channel connection status, enable/disable channels.
-
-**Endpoints**:
-- `GET /api/channels` — list channels with status
-- `GET /api/config/list?prefix=channels` — channel configuration
-
-**ManagementClient additions**:
-```swift
-func listChannels() async throws -> [ChannelInfo]
-func getChannelConfig(name: String) async throws -> ChannelConfig
-```
-
-**UI**:
-- `ChannelStatusListView`
-  - List of configured channels with icon, display name, type
-  - Connection status badge (Connected/Offline/Unknown)
-  - Color-coded by channel type
-  - Tap to view channel detail (token, guild, etc.)
-- Accessible from `ServerDetailView` "Channels" link
-
-**Tests**: `ChannelStatusViewModelTests` — list, filter, status parsing.
-
----
-## Phase 8 — Memory (following NullClawUI memory endpoints) ✅
-
-**Goal**: View and search agent memory entries.
-
-**Endpoints**:
-- `GET /api/memory` — list/search memory entries
-- `POST /api/memory` — store memory entry
-- `DELETE /api/memory/{key}` — delete memory entry
-
-**ManagementClient additions**:
-```swift
-func listMemory(query: String?, limit: Int, offset: Int) async throws -> [MemoryEntry]
-func storeMemory(key: String, content: String, category: String?) async throws
-func deleteMemory(key: String) async throws
-func searchMemory(query: String) async throws -> [MemoryEntry]
-```
-
-**UI**:
-- `MemoryListView`
-  - Searchable list of memory entries with key, category, preview
-  - Swipe to delete
-  - Tap to view full entry
-- `MemoryDetailView` — full markdown content with copy
-- Accessible from `ServerDetailView` "Memory" link
-
-**Tests**: `MemoryViewModelTests` — list, search, store, delete.
-
----
-## Phase 9 — Sessions (following NullClawUI session management) ✅
-
-**Goal**: View and manage active sessions.
-
-**Endpoints**:
-- `GET /api/sessions` — list sessions
-- `GET /api/sessions/{id}/messages` — load transcript
-- `POST /api/sessions/{id}/messages` — push notification to session
-- `DELETE /api/sessions/{id}` — delete session
-- `POST /api/sessions/{id}/abort` — abort in-flight response
-
-**ManagementClient additions**:
-```swift
-func listSessions() async throws -> [SessionInfo]
-func getSessionMessages(id: String) async throws -> [Message]
-func deleteSession(id: String) async throws
-func abortSession(id: String) async throws
-```
-
-**UI**:
-- `SessionsView` (enhanced from current SessionsSheet)
-  - List of active sessions with ID, agent, message count, last activity
-  - Swipe to delete
-  - Tap to view transcript
-- `SessionTranscriptView` — scrollable message history
-- Accessible from `ServerDetailView` "Sessions" link
-
-**Tests**: `SessionViewModelTests` — list, delete, abort.
-
----
-## Phase 10 — Model & Provider Management ✅
-
-**Goal**: View and switch model providers, list available models.
-
-**Endpoints**:
-- `GET /api/config/list?prefix=providers.models` — provider/model configuration
-- `GET /api/onboard/catalog/models?model_provider=<name>` — list available models per provider
-
-**ManagementClient additions**:
-```swift
-func listModelProviders() async throws -> [ModelProvider]
-func listModels(provider: String) async throws -> [ModelInfo]
-func setModelProvider(alias: String, provider: String) async throws
-```
-
-**UI**:
-- `ModelProviderView` — list of configured model providers with status
-- `ModelListView` — searchable, grouped by provider, favorites
-- `ModelDetailView` — model info, pricing, capabilities
-- Accessible from ServerDetailView
-
-**Tests**: `ModelProviderViewModelTests` — list, switch, validate.
-
----
-## Phase 11 — Skills Management ✅
-
-**Goal**: View and manage skills.
-
-**Endpoints**:
-- `GET /api/skills/bundles` — list skill bundles
-- `GET /api/skills/bundles/{alias}/skills` — list skills in bundle
-- `GET /api/skills/bundles/{alias}/skills/{name}` — read skill
-- `PUT /api/skills/bundles/{alias}/skills/{name}` — update skill
-- `DELETE /api/skills/bundles/{alias}/skills/{name}` — delete skill
-
-**ManagementClient additions**:
-```swift
-func listSkillBundles() async throws -> [SkillBundle]
-func listSkills(bundle: String) async throws -> [SkillInfo]
-func readSkill(bundle: String, name: String) async throws -> SkillDetail
-func writeSkill(bundle: String, name: String, frontmatter: String, body: String?) async throws
-func deleteSkill(bundle: String, name: String, purge: Bool) async throws
-```
-
-**UI**:
-- `SkillsListView` — per-bundle skill list with description, markdown preview
-- `SkillDetailView` — full markdown rendering with edit mode
-- Accessible from ServerDetailView
-
-**Tests**: `SkillsViewModelTests` — list, read, edit, delete.
-
----
-## Phase 12 — Cost & Usage Tracking ✅
-
-**Goal**: View cost breakdown and set spend limits.
-
-**Endpoints**:
-- `GET /api/cost` — cost summary (daily, monthly, per-model)
-- `GET /api/config/list?prefix=cost` — cost configuration
-
-**ManagementClient additions**:
-```swift
-func getCostSummary(from: Date?, to: Date?) async throws -> CostSummary
-func getCostConfig() async throws -> CostConfig
-func setCostLimit(type: String, amount: Double) async throws
-```
-
-**UI**:
-- `CostView` (NullClawUI UsageStatsView pattern)
-  - Session cost, daily cost (progress bar vs limit), monthly cost
-  - Total tokens, API request count
-  - Spend limits: daily limit, monthly limit, warn-at percent
-  - Enable/disable cost tracking toggle
-- Accessible from ServerDetailView
-
-**Tests**: `CostViewModelTests` — summary, config, set limits.
-
----
-## Phase 13 — Doctor / Diagnostics ✅
-
-**Goal**: Run diagnostics and display results.
-
-**Endpoints**:
-- `GET /api/doctor` or `POST /api/doctor` — run diagnostics
-- `GET /api/health` — component health
-
-**ManagementClient additions**:
-```swift
-func runDiagnostics() async throws -> DiagnosticReport
-func getComponentHealth() async throws -> HealthResponse
-```
-
-**UI**:
-- `DoctorView` — diagnostic results with pass/fail/warn indicators
-- Run button to trigger fresh diagnostics
-- Component health table
-- Accessible from ServerDetailView or toolbar
-
-**Tests**: `DoctorViewModelTests` — run, parse results.
-
----
-## Phase 14 — Personality Editor ✅
-
-**Goal**: Edit per-agent markdown personality files (SOUL.md, IDENTITY.md, etc.).
-
-**Endpoints**:
-- `GET /api/personality?agent=<alias>` — list personality files
-- `GET /api/personality/{filename}?agent=<alias>` — read file
-- `PUT /api/personality/{filename}?agent=<alias>` — write file
-- `GET /api/personality/templates` — render templates
-
-**ManagementClient additions**:
-```swift
-func listPersonalityFiles(agent: String) async throws -> [PersonalityFile]
-func readPersonalityFile(agent: String, filename: String) async throws -> PersonalityContent
-func writePersonalityFile(agent: String, filename: String, content: String, mtime: Int64?) async throws
-func renderTemplates(preset: String) async throws -> [PersonalityFile]
-```
-
-**UI**:
-- `PersonalityEditorView` — tabbed editor per file (SOUL, IDENTITY, USER, AGENTS, TOOLS, HEARTBEAT, MEMORY)
-- CodeMirror-like monospace editor with markdown syntax support
-- Preview/Edit toggle
-- Template insert button
-- Save with optimistic concurrency
-- Accessible from ServerDetailView
-
-**Tests**: `PersonalityViewModelTests` — list, read, write, conflict detection.
-
----
-## Phase 15 — Devices & Pairing Management ✅
-
-**Goal**: View paired devices, revoke access, rotate tokens.
-
-**Endpoints**:
-- `GET /api/devices` — list paired devices
-- `DELETE /api/devices/{id}` — revoke device
-- `POST /api/devices/{id}/token/rotate` — rotate device token
-
-**ManagementClient additions**:
-```swift
-func listDevices() async throws -> [DeviceInfo]
-func revokeDevice(id: String) async throws
-func rotateDeviceToken(id: String) async throws
-```
-
-**UI**:
-- `DevicesView` — list of paired devices with name, type, last seen, IP
-- Swipe to revoke
-- Token rotation button
-- Accessible from ServerDetailView or toolbar
-
-**Tests**: `DevicesViewModelTests` — list, revoke, rotate.
-
----
-## Phase 16 — Bonjour / LAN Discovery ✅
-
-**Goal**: Auto-discover ZeroClaw instances on the local network.
-
-**Pattern**: Copy NullClawUI's `GatewayDiscoveryModel`:
-- `NWBrowser` for `_zeroclaw._tcp` (or the service type ZeroClaw advertises)
-- TXT record for port/version
-- Populate the Add Server sheet with discovered instances
-
-**Code**:
-```swift
-@Observable @MainActor
-final class GatewayDiscoveryModel {
-    var discovered: [DiscoveredGateway] = []
-    func startBrowsing() { /* NWBrowser for _zeroclaw._tcp */ }
-    func stopBrowsing() { /* cancel browser */ }
-}
-```
-
-**UI**: Add "Discovered" section to Add Server sheet showing nearby ZeroClaw instances.
-
-**Tests**: `GatewayDiscoveryModelTests` — browse, discover, stop.
-
----
-## Phase 17 — Logs / Observability ✅
-
-**Goal**: Query daemon JSONL logs with filtering.
-
-**Endpoints**:
-- `GET /api/logs` — query logs with various filters
-
-**ManagementClient additions**:
-```swift
-func queryLogs(
-    since: Date?, until: Date?, action: String?, category: String?,
-    outcome: String?, severity: String?, query: String?, limit: Int
-) async throws -> LogQueryResult
-```
-
-**UI**:
-- `LogsView` — filterable log table (timestamp, action, outcome, message)
-- Severity color coding
-- Date range picker
-- Auto-refresh toggle
-- Accessible from ServerDetailView
-
-**Tests**: `LogsViewModelTests` — query, filter, pagination.
-
----
-## Phase 18 — Accessibility & Polish ✅
-
-**Goal**: Production-quality accessibility, error handling, dark mode refinements.
-
-**Tasks**:
-- `accessibilityLabel` / `accessibilityHint` on all interactive elements
-- `accessibilityAddTraits` for headers/buttons/links
-- Dynamic Type support verification
-- VoiceOver navigation order audit
-- Error recovery: auto-reconnect with exponential backoff
-- Empty states: ContentUnavailableView for all empty lists
-- Loading states: ProgressView for all async operations
-- Dark mode: verify all semantic colors render correctly
-
-**Tests**: Accessibility audit via Accessibility Inspector. Dark mode snapshot tests.
-
----
-### File Map (current)
-
-```
-Sources/ZeroControl/
-  App.swift                              # Root (2 tabs: Servers + Chat)
-  ACP/
-    ACPClient.swift                      # ACP WebSocket client
-    ACPClientProtocol.swift              # Protocol seam
-    ACPConnectionConfig.swift            # URL + token config
-    ACPMessages.swift                    # JSON-RPC 2.0 + ACP types
-  Models/
-    ChatMessage.swift                    # UI message model
-    ConversationRecord.swift             # SwiftData entity
-    ConversationStore.swift              # Persistence manager
-    ServerManager.swift                  # Server profiles
-    AppearanceManager.swift              # Light/dark/system
-    ManagementClient.swift               # REST API client
-    ManagementModels.swift               # All response models (consolidated)
-    GatewayDiscoveryModel.swift          # Bonjour LAN discovery [Phase 16]
-  ViewModels/
-    ChatViewModel.swift                  # Chat state machine
-    AgentConfigViewModel.swift           # [Phase 4]
-    AutonomyViewModel.swift              # [Phase 5]
-    CronJobViewModel.swift               # [Phase 6]
-  Views/
-    Chat/
-      ChatView.swift                     # Streaming chat UI
-      PermissionApprovalSheet.swift      # Tool approval modal
-    Components/
-      SharedComponents.swift             # StatusBadge, GlassCard, etc.
-      DesignTokens.swift                 # Spacing, radius, fonts
-      ModelPickerView.swift              # Model selector
-    Servers/
-      AgentConfigView.swift              # [Phase 4]
-      AutonomyView.swift                 # [Phase 5]
-      CronJobListView.swift              # [Phase 6]
-      ChannelStatusListView.swift        # [Phase 7]
-      MemoryListView.swift               # [Phase 8]
-      SessionListView.swift              # [Phase 9]
-      ModelProviderListView.swift        # [Phase 10]
-      SkillBundleListView.swift          # [Phase 11]
-      CostSummaryView.swift              # [Phase 12]
-      DoctorView.swift                   # [Phase 13]
-      PersonalityView.swift              # [Phase 14]
-      DeviceListView.swift               # [Phase 15]
-      LogListView.swift                  # [Phase 17]
-```
-
-Note: Management views use inline Observable state and ManagementClient directly
-— no separate ViewModel files. All response models live in ManagementModels.swift.
+> **NOTE:** The test runner has a ~26-test-per-session limit (app crashes after
+> too many sequential navigations). When running many Radxa + Docker tests,
+> split into batches of ≤20 tests. The `testDocker*` tests require
+> `ZEROCLAW_DOCKER_URL=http://vdsmini:42617` in the environment.
 
 ---
 
-### Commit Cadence (ALL COMPLETE)
+## Phase 0: Foundation & Known Bugs (✓ Complete)
+
+| Step | Status | Detail |
+|---|---|---|
+| 0.1 | ✓ | Fix `LogListView` hang — `ISO8601DateFormatter` stored property on View struct |
+| 0.2 | ✓ | Fix `AgentConfigView` hang — `@State private var viewModel: @Observable` class |
+| 0.3 | ✓ | Fix `AutonomyView` hang — `@State private var viewModel: @Observable` class |
+| 0.4 | ✓ | Fix `CronJobListView` hang — `@State private var viewModel: @Observable` class |
+| 0.5 | ✓ | Fix `presentationDetents` iOS-only API crash on macOS (AutonomyView, CronJobListView) |
+| 0.6 | ✓ | Fix `swipeActions`+`NavigationLink` gesture conflict (CronJobListView → contextMenu on macOS) |
+| 0.7 | ✓ | Fix `PersonalityView` double `loadFiles()` race condition |
+| 0.8 | ✓ | Fix UI test section-header assertions (use cell-level text, not headers) |
+| 0.9 | ✓ | Fix `tapFirstCell()` for macOS 26.5 (use coordinate-based click) |
+| 0.10 | ✓ | Fix `LabeledContent` test assertions (`value BEGINSWITH` OR `label BEGINSWITH`) |
+| 0.11 | ✓ | Map full API surface, produce `PLAN.md` |
+
+### Files changed in Phase 0
+
+- `Sources/ZeroControl/Views/Servers/LogListView.swift`
+- `Sources/ZeroControl/Views/Servers/AgentConfigView.swift`
+- `Sources/ZeroControl/Views/Servers/AutonomyView.swift`
+- `Sources/ZeroControl/Views/Servers/CronJobListView.swift`
+- `UITests/ZeroControlUITests.swift`
+
+---
+
+## Phase 1: Tool Catalog Browser
+
+**API:** `GET /api/tools` → returns 41 tool definitions with name, description, JSON Schema parameters.
+
+**Gap:** ZeroControl has no view to browse the server-side MCP tool catalog. This is a
+read-only informational view that helps users understand what tools the agent can invoke.
+
+**Tasks:**
+
+1. **Create `ToolCatalog` response model** in `Sources/ZeroControl/Models/`
+   - `ToolDefinition`: `name`, `description`, `parameters` (JSON Schema)
+   - `ToolCatalogResponse`: `tools: [ToolDefinition]`
+   - Decodable, Sendable, Identifiable (by name)
+
+2. **Add `fetchToolCatalog()` to `ManagementClient`**
+   ```swift
+   func fetchToolCatalog() async throws -> [ToolDefinition]
+   ```
+
+3. **Write UI test** (`testRadxaToolCatalog`, `testDockerToolCatalog`)
+   - Navigate to the view → assert back button appears
+   - Assert at least one tool name is visible (e.g. "shell")
+   - Assert "No Tools" empty state is NOT shown
+
+4. **Create `ToolCatalogView`** in `Sources/ZeroControl/Views/Servers/`
+   - `List` with `ForEach(tools)`
+   - Each row: tool name (headline) + first sentence of description (caption)
+   - NavigationLink to `ToolDetailView`
+
+5. **Create `ToolDetailView`**
+   - Name, full description, parameter schema rendered as a collapsible JSON tree
+   - Read-only display
+
+6. **Add nav link** in `App.swift` Management section
+   - Label: "Tool Catalog", icon: "wrench.adjustable", color: .gray
+   - `.accessibilityIdentifier("nav_tools")`
+
+7. **Quality gate:** `testRadxaToolCatalog` + `testDockerToolCatalog` pass
+8. **Commit + push:** `phase 1: add Tool Catalog browser`
+
+---
+
+## Phase 2: Cron Settings View
+
+**API:** `GET /api/cron/settings`, `PATCH /api/cron/settings`
+
+**Gap:** `ManagementClient` already has `getCronSettings()` and `patchCronSettings()`,
+but there is no view to edit cron scheduler settings (concurrency, timeouts, etc.).
+
+**Tasks:**
+
+1. **Read existing models.** `CronSettings` and `CronSettingsResponse` should already
+   exist in the models directory — confirm their structure and add fields if incomplete.
+
+2. **Write UI test** (`testRadxaCronSettings`, `testDockerCronSettings`)
+   - Navigate via `nav_cron_settings` (new nav link — or add as a secondary row in cron view)
+   - Assert back button + section headers or labeled content
+
+3. **Create `CronSettingsView`** in `Sources/ZeroControl/Views/Servers/`
+   - Read current settings from API
+   - Display: max concurrent jobs, default timeout, retention period, etc.
+   - Toggle/stepper/text fields for editable values
+   - "Save" button → PATCH
+
+4. **Add nav link.** Add to CronJobListView as a toolbar button or section link.
+
+5. **Quality gate:** `testRadxaCronSettings` + `testDockerCronSettings` pass
+6. **Commit + push:** `phase 2: add Cron Settings view`
+
+---
+
+## Phase 3: Session Search & Active Session Panel
+
+**API:** `POST /api/sessions/search` (route exists, 405 currently — needs POST body),
+`POST /api/sessions/current` (route exists, 405), `POST /api/sessions/active` (route exists, 405)
+
+**Gap:** The session list is unfiltered. There is no search bar, and no way to see which
+session is currently active/live.
+
+**Tasks:**
+
+1. **Add `searchSessions()` and `getCurrentSession()` to `ManagementClient`**
+   ```swift
+   func searchSessions(query: String) async throws -> [SessionInfo]
+   func getCurrentSession() async throws -> SessionInfo?
+   func getActiveSessions() async throws -> [SessionInfo]
+   ```
+
+2. **Write UI test** (`testRadxaSessionSearch`)
+   - Navigate to sessions, search for a term (e.g. "chat")
+   - Assert the filter visibly changes the list
+
+3. **Add search bar to `SessionListView`**
+   - `.searchable()` modifier on the List
+   - On submit → call `searchSessions()`
+   - Add a debounced `.onChange(of:)` for live filtering
+
+4. **Add "Active" badge/indicator** to sessions that are currently live
+   - Poll `getCurrentSession()` or `getActiveSessions()` on appear
+   - Show a green dot or "Active" label on live sessions
+
+5. **Quality gate:** `testRadxaSessionSearch` passes, existing session tests pass
+6. **Commit + push:** `phase 3: add session search and active session panel`
+
+---
+
+## Phase 4: Config Tree Explorer
+
+**API:** `GET /api/config` → returns the full configuration object tree
+
+**Gap:** The full server configuration is available as one JSON blob, but there is
+no UI to browse it. Currently only individual properties are shown (via AgentConfigView, AutonomyView).
+
+**Tasks:**
+
+1. **Add `fetchFullConfig()` to `ManagementClient`**
+   ```swift
+   func fetchFullConfig() async throws -> [String: Any]
+   ```
+
+2. **Write UI test** (`testRadxaConfigExplorer`)
+   - Navigate to the explorer view
+   - Assert top-level keys are visible (e.g. "agents", "channels", "providers")
+
+3. **Create `ConfigExplorerView`** in `Sources/ZeroControl/Views/Servers/`
+   - DisclosureGroup-based tree for each config section
+   - Expandable to show nested keys and values
+   - Read-only display
+   - Search/filter bar to find specific paths
+
+4. **Add nav link** in App.swift System section
+   - Label: "Config Explorer", icon: "list.bullet.rectangle", color: .gray
+   - `.accessibilityIdentifier("nav_config_explorer")`
+
+5. **Quality gate:** `testRadxaConfigExplorer` passes
+6. **Commit + push:** `phase 4: add Config Tree Explorer`
+
+---
+
+## Phase 5: Memory Search & Category Filter
+
+**API:** `GET /api/memory` (already supports `query` and `category` params),
+`GET /api/memory/categories` (route exists)
+
+**Gap:** `MemoryListView` loads all memories but has no search bar or category filter.
+The `categories` endpoint exists but is unused.
+
+**Tasks:**
+
+1. **Add `listMemoryCategories()` to `ManagementClient`**
+   ```swift
+   func listMemoryCategories() async throws -> [String]
+   ```
+
+2. **Write UI test** (`testRadxaMemorySearch`)
+   - Navigate to memory, type a search term
+   - Assert the list updates
+
+3. **Add search bar to `MemoryListView`**
+   - `.searchable()` modifier on the List
+   - Debounced query → calls `listMemory(query:)`
+
+4. **Add category picker** (Segmented Picker or Menu)
+   - "All" + each available category
+   - Filters via `listMemory(category:)`
+
+5. **Quality gate:** `testRadxaMemorySearch` passes, existing memory test passes
+6. **Commit + push:** `phase 5: add memory search and category filter`
+
+---
+
+## Phase 6: Channel Enable/Disable Toggle
+
+**API:** No dedicated toggle endpoint — uses `PUT /api/config/prop` with
+path `channels.<name>.enabled`
+
+**Gap:** `ChannelStatusListView` is read-only. Users should be able to enable/disable
+channels from the UI.
+
+**Tasks:**
+
+1. **Add `setChannelEnabled(name:enabled:)` to `ManagementClient`**
+   ```swift
+   func setChannelEnabled(name: String, enabled: Bool) async throws
+   ```
+
+2. **Write UI test** (`testRadxaChannelToggle`)
+   - Navigate to channels, toggle the first channel
+   - Assert the toggle changes state
+
+3. **Add Toggle to `ChannelStatusListView` rows**
+   - Each channel row gets a Toggle or Button to enable/disable
+   - Shows current state from API
+   - Calls `setConfigProperty` on toggle
+
+4. **Quality gate:** `testRadxaChannelToggle` passes, existing channel test passes
+5. **Commit + push:** `phase 6: add channel enable/disable toggle`
+
+---
+
+## Phase 7: Daemon Admin Actions (Restart / Shutdown)
+
+**API:** `POST /admin/restart` (503 — stub), `POST /admin/shutdown` (503 — stub)
+
+**Gap:** The daemon registers these routes but returns 503. When the daemon
+implements them, ZeroControl should have a UI to trigger restart/shutdown.
+
+**Tasks:**
+
+1. **Add `restartDaemon()` and `shutdownDaemon()` to `ManagementClient`**
+   ```swift
+   func restartDaemon() async throws -> AdminActionResponse
+   func shutdownDaemon() async throws -> AdminActionResponse
+   ```
+
+2. **Write UI test** — skip if endpoint returns 503
+3. **Add buttons to ServerDetailView** (System section, near bottom)
+   - "Restart Daemon" with confirmation alert
+   - "Shutdown Daemon" with confirmation alert
+   - Disabled if the endpoint returns 503
+
+4. **Quality gate:** test passes or skips gracefully
+5. **Commit + push:** `phase 7: add daemon restart/shutdown UI`
+
+---
+
+## Phase 8: Aggregate Dashboard Metrics
+
+**API:** `GET /api/dashboard` (503 — stub), plus existing per-server `GET /api/status`
+and `GET /health`
+
+**Gap:** The Dashboard shows per-server cards; there is no aggregate cross-server view.
+While `api/dashboard` is a stub, the data can be composed from existing endpoints.
+
+**Tasks:**
+
+1. **Add `ServerStatusViewModel.pollAll()`** — already exists, returns per-server summary
+2. **Extend `DashboardView`** to show aggregate metrics:
+   - Total servers, total channels, total cron jobs, total sessions (summed)
+   - Health bar: green/yellow/red count
+   - Version distribution
+3. **Add refresh** — already has `.refreshable`
+4. **Write UI test** (`testDashboardAggregates`)
+5. **Quality gate:** `testDashboardAggregates` passes
+6. **Commit + push:** `phase 8: add aggregate dashboard metrics`
+
+---
+
+## Phase 9: Config Export/Import
+
+**API:** `GET /api/config/export` (503), `POST /api/config/import` (503)
+
+**Gap:** Blocked by daemon. When the daemon ships these endpoints, add:
+- Export button → download full config as JSON
+- Import button → upload JSON file
+
+**Tasks:**
+
+1. **Add `exportConfig()` and `importConfig(data:)` to `ManagementClient`**
+2. **Write UI test** — skip if endpoint returns 503
+3. **Add buttons to `ConfigExplorerView` toolbar**
+4. **Quality gate:** tests pass or skip gracefully
+5. **Commit + push:** `phase 9: add config export/import`
+
+---
+
+## Backlog / Stretch (Daemon 503 endpoints)
+
+The following routes exist in the daemon's router but return 503.
+When the daemon implements them, add corresponding ZeroControl views:
+
+| Route | Potential View |
+|---|---|
+| `GET /api/alerts` | Alert/notification inbox |
+| `GET /api/activity` | Activity feed / audit log |
+| `GET /api/analytics` | Usage analytics charts |
+| `GET /api/preferences` | User preferences editor |
+| `GET /api/webhooks` | Webhook CRUD manager |
+| `GET /api/backup` | Backup scheduler / restore UI |
+| `GET /api/metrics` | Prometheus metrics dashboard |
+| `GET /api/providers` | Provider management UI |
+| `GET /api/users` | User management (multi-tenant) |
+
+Each of these becomes a future phase when the daemon ships support for the endpoint.
+
+---
+
+## Phase Checklist (Quick Reference)
 
 ```
-phase 4:  AgentConfig — model, temperature, limits, compaction           ✅
-phase 5:  Autonomy — level, safety toggles, allowed commands             ✅
-phase 6:  Cron — full CRUD, run history                                  ✅
-phase 7:  Channels — status list                                         ✅
-phase 8:  Memory — list/search/delete                                    ✅
-phase 9:  Sessions — list/transcript/delete/abort                        ✅
-phase 10: Models & Providers — list/switch                               ✅
-phase 11: Skills — list/read/edit/delete                                 ✅
-phase 12: Cost & Usage — summary, limits                                 ✅
-phase 13: Doctor — diagnostics                                           ✅
-phase 14: Personality — markdown file editor                             ✅
-phase 15: Devices — paired device management                             ✅
-phase 16: Bonjour Discovery — LAN auto-discovery                         ✅
-phase 17: Logs — JSONL query                                             ✅
-phase 18: Accessibility & Polish                                         ✅
+[ ] Phase 1: Tool Catalog Browser
+[ ] Phase 2: Cron Settings View
+[ ] Phase 3: Session Search & Active Session Panel
+[ ] Phase 4: Config Tree Explorer
+[ ] Phase 5: Memory Search & Category Filter
+[ ] Phase 6: Channel Enable/Disable Toggle
+[ ] Phase 7: Daemon Admin Actions (Restart / Shutdown)
+[ ] Phase 8: Aggregate Dashboard Metrics
+[ ] Phase 9: Config Export/Import
+[ ] (backlog) Alert/Notification Inbox
+[ ] (backlog) Activity Feed
+[ ] (backlog) Usage Analytics
+[ ] (backlog) Preferences Editor
+[ ] (backlog) Webhook Manager
+[ ] (backlog) Backup & Restore
+[ ] (backlog) Metrics Dashboard
+[ ] (backlog) Provider Manager
+[ ] (backlog) User Manager
 ```
