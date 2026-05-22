@@ -952,7 +952,7 @@ final class ZeroControlUITests: XCTestCase {
         XCTAssert(sheetAddBtn.waitForExistence(timeout: 5), "Add Cron Job sheet must appear")
 
         // Fill name
-        let nameField = textFieldWithPlaceholder("Name (optional)")
+        let nameField = app.textFields.matching(NSPredicate(format: "label == %@ OR placeholderValue == %@ OR value == %@", "Name (optional)", "Name (optional)", "Name (optional)")).firstMatch
         XCTAssert(nameField.waitForExistence(timeout: 5))
         nameField.click()
         nameField.typeText(testName)
