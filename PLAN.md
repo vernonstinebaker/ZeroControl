@@ -139,36 +139,29 @@ but there is no view to edit cron scheduler settings (concurrency, timeouts, etc
 
 ---
 
-## Phase 4: Config Tree Explorer
+## Phase 4: Config Tree Explorer (✓ Complete)
 
-**API:** `GET /api/config` → returns the full configuration object tree
+**API:** `GET /api/config` → returns the full configuration object tree (68 top-level sections)
 
 **Gap:** The full server configuration is available as one JSON blob, but there is
-no UI to browse it. Currently only individual properties are shown (via AgentConfigView, AutonomyView).
+no UI to browse it. Currently only individual properties are shown.
 
-**Tasks:**
+| Step | Status | Detail |
+|---|---|---|
+| 4.1 | ✓ | Add `fetchFullConfig()` to `ManagementClient` — returns `[String: Any]` via JSONSerialization |
+| 4.2 | ✓ | Write `testRadxaConfigExplorer` + `testDockerConfigExplorer` — assert top-level keys like "agents", "channels", "cost" |
+| 4.3 | ✓ | Create `ConfigExplorerView` — recursive DisclosureGroup-based tree, `.searchable()` for key search, color-coded values |
+| 4.4 | ✓ | Add `nav_config_explorer` link in App.swift System section (after Logs) |
+| 4.5 | ✓ | `testManagementLinksVisibleAfterSelectingServer` + nav tour pass (include `nav_config_explorer`) |
+| 4.6 | ✓ | `swiftformat --lint .` + `swiftlint --strict` clean |
+| 4.7 | ✓ | Commit + push: `phase 4: add Config Tree Explorer` |
 
-1. **Add `fetchFullConfig()` to `ManagementClient`**
-   ```swift
-   func fetchFullConfig() async throws -> [String: Any]
-   ```
+### Files changed
 
-2. **Write UI test** (`testRadxaConfigExplorer`)
-   - Navigate to the explorer view
-   - Assert top-level keys are visible (e.g. "agents", "channels", "providers")
-
-3. **Create `ConfigExplorerView`** in `Sources/ZeroControl/Views/Servers/`
-   - DisclosureGroup-based tree for each config section
-   - Expandable to show nested keys and values
-   - Read-only display
-   - Search/filter bar to find specific paths
-
-4. **Add nav link** in App.swift System section
-   - Label: "Config Explorer", icon: "list.bullet.rectangle", color: .gray
-   - `.accessibilityIdentifier("nav_config_explorer")`
-
-5. **Quality gate:** `testRadxaConfigExplorer` passes
-6. **Commit + push:** `phase 4: add Config Tree Explorer`
+- `Sources/ZeroControl/Models/ManagementClient.swift` — added `fetchFullConfig()`
+- `Sources/ZeroControl/Views/Servers/ConfigExplorerView.swift` — new file
+- `Sources/ZeroControl/App.swift` — added nav link in System section
+- `UITests/ZeroControlUITests.swift` — added config explorer tests + nav link to tour/links arrays
 
 ---
 
@@ -326,7 +319,7 @@ Each of these becomes a future phase when the daemon ships support for the endpo
 [x] Phase 1: Tool Catalog Browser
 [x] Phase 2: Cron Settings View
 [x] Phase 3: Session Search & Active Session Panel
-[ ] Phase 4: Config Tree Explorer
+[x] Phase 4: Config Tree Explorer
 [ ] Phase 5: Memory Search & Category Filter
 [ ] Phase 6: Channel Enable/Disable Toggle
 [ ] Phase 7: Daemon Admin Actions (Restart / Shutdown)
