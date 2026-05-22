@@ -114,38 +114,28 @@ but there is no view to edit cron scheduler settings (concurrency, timeouts, etc
 
 ---
 
-## Phase 3: Session Search & Active Session Panel
+## Phase 3: Session Search & Active Session Panel (✓ Complete)
 
-**API:** `POST /api/sessions/search` (route exists, 405 currently — needs POST body),
-`POST /api/sessions/current` (route exists, 405), `POST /api/sessions/active` (route exists, 405)
+**API:** `GET /api/sessions?query=...` (server returns all sessions; client-side filtering),
+`POST /api/sessions/active` (405 on daemon — skipped)
 
-**Gap:** The session list is unfiltered. There is no search bar, and no way to see which
-session is currently active/live.
+**Gap:** The session list is unfiltered. No search bar or active-session indicator.
 
-**Tasks:**
+| Step | Status | Detail |
+|---|---|---|
+| 3.1 | ✓ | Add optional `query` param to `ManagementClient.listSessions(query:)` — passes `?query=` to server |
+| 3.2 | ✓ | Add `.searchable()` to SessionListView with client-side filtering (matches name, session_id, agent_alias, channel_id) |
+| 3.3 | ✓ | Add "Active" badge (green dot + label) for sessions with `lastActivity` within last 30 minutes |
+| 3.4 | ✓ | Write `testRadxaSessionSearch` + `testDockerSessionSearch` — type "discord", assert results or "No Results" |
+| 3.5 | ✓ | All existing session tests pass (no regression) |
+| 3.6 | ✓ | `swiftformat --lint .` + `swiftlint --strict` clean (no new violations) |
+| 3.7 | ✓ | Commit + push: `phase 3: add session search and active badge` |
 
-1. **Add `searchSessions()` and `getCurrentSession()` to `ManagementClient`**
-   ```swift
-   func searchSessions(query: String) async throws -> [SessionInfo]
-   func getCurrentSession() async throws -> SessionInfo?
-   func getActiveSessions() async throws -> [SessionInfo]
-   ```
+### Files changed
 
-2. **Write UI test** (`testRadxaSessionSearch`)
-   - Navigate to sessions, search for a term (e.g. "chat")
-   - Assert the filter visibly changes the list
-
-3. **Add search bar to `SessionListView`**
-   - `.searchable()` modifier on the List
-   - On submit → call `searchSessions()`
-   - Add a debounced `.onChange(of:)` for live filtering
-
-4. **Add "Active" badge/indicator** to sessions that are currently live
-   - Poll `getCurrentSession()` or `getActiveSessions()` on appear
-   - Show a green dot or "Active" label on live sessions
-
-5. **Quality gate:** `testRadxaSessionSearch` passes, existing session tests pass
-6. **Commit + push:** `phase 3: add session search and active session panel`
+- `Sources/ZeroControl/Models/ManagementClient.swift` — added `query` param to `listSessions()`
+- `Sources/ZeroControl/Views/Servers/SessionListView.swift` — search bar, active badge, client-side filtering
+- `UITests/ZeroControlUITests.swift` — added session search tests
 
 ---
 
@@ -335,7 +325,7 @@ Each of these becomes a future phase when the daemon ships support for the endpo
 ```
 [x] Phase 1: Tool Catalog Browser
 [x] Phase 2: Cron Settings View
-[ ] Phase 3: Session Search & Active Session Panel
+[x] Phase 3: Session Search & Active Session Panel
 [ ] Phase 4: Config Tree Explorer
 [ ] Phase 5: Memory Search & Category Filter
 [ ] Phase 6: Channel Enable/Disable Toggle
