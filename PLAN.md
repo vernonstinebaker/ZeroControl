@@ -211,29 +211,27 @@ no UI to browse it. Currently only individual properties are shown.
 
 ---
 
-## Phase 7: Daemon Admin Actions (Restart / Shutdown)
+## Phase 7: Daemon Admin Actions (Restart / Shutdown) (✓ Complete)
 
-**API:** `POST /admin/restart` (503 — stub), `POST /admin/shutdown` (503 — stub)
+**API:** `POST /admin/restart` (405 — not implemented on daemon), `POST /admin/shutdown` (403 — localhost only).
+Also included: `POST /admin/reload` (already existed).
 
-**Gap:** The daemon registers these routes but returns 503. When the daemon
-implements them, ZeroControl should have a UI to trigger restart/shutdown.
+**Gap:** No UI to trigger daemon restart or shutdown.
 
-**Tasks:**
+| Step | Status | Detail |
+|---|---|---|
+| 7.1 | ✓ | Add `restartDaemon()` and `shutdownDaemon()` to `ManagementClient` |
+| 7.2 | ✓ | Add "Admin" section in `ServerDetailView` with Restart/Shutdown buttons, error/success feedback |
+| 7.3 | ✓ | Write `testDockerAdminActionsE2E` — click restart/shutdown buttons, verify error feedback (API returns 403 from non-localhost) |
+| 7.4 | ✓ | Existing management links test + channel toggle + cron E2E still pass |
+| 7.5 | ✓ | `swiftformat --lint .` + `swiftlint --strict` clean |
+| 7.6 | ✓ | Commit + push |
 
-1. **Add `restartDaemon()` and `shutdownDaemon()` to `ManagementClient`**
-   ```swift
-   func restartDaemon() async throws -> AdminActionResponse
-   func shutdownDaemon() async throws -> AdminActionResponse
-   ```
+### Files changed
 
-2. **Write UI test** — skip if endpoint returns 503
-3. **Add buttons to ServerDetailView** (System section, near bottom)
-   - "Restart Daemon" with confirmation alert
-   - "Shutdown Daemon" with confirmation alert
-   - Disabled if the endpoint returns 503
-
-4. **Quality gate:** test passes or skips gracefully
-5. **Commit + push:** `phase 7: add daemon restart/shutdown UI`
+- `Sources/ZeroControl/Models/ManagementClient.swift` — added `restartDaemon()`, `shutdownDaemon()`
+- `Sources/ZeroControl/App.swift` — added Admin section with restart/shutdown buttons, `performAdmin()` method, error/success feedback
+- `UITests/ZeroControlUITests.swift` — added admin actions E2E test
 
 ---
 
@@ -307,7 +305,7 @@ Each of these becomes a future phase when the daemon ships support for the endpo
 [x] Phase 4: Config Tree Explorer
 [x] Phase 5: Memory Search & Category Filter
 [x] Phase 6: Channel Enable/Disable Toggle
-[ ] Phase 7: Daemon Admin Actions (Restart / Shutdown)
+[x] Phase 7: Daemon Admin Actions (Restart / Shutdown)
 [ ] Phase 8: Aggregate Dashboard Metrics
 [ ] Phase 9: Config Export/Import
 [ ] (backlog) Alert/Notification Inbox
