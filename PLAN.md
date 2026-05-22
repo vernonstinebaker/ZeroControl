@@ -165,35 +165,27 @@ no UI to browse it. Currently only individual properties are shown.
 
 ---
 
-## Phase 5: Memory Search & Category Filter
+## Phase 5: Memory Search & Category Filter (✓ Complete)
 
-**API:** `GET /api/memory` (already supports `query` and `category` params),
-`GET /api/memory/categories` (route exists)
+**API:** `GET /api/memory?query=...&category=...` (both params supported server-side),
+`GET /api/memory/categories` (returns 405 — derive categories from loaded entries instead)
 
-**Gap:** `MemoryListView` loads all memories but has no search bar or category filter.
-The `categories` endpoint exists but is unused.
+**Gap:** `MemoryListView` already had a .searchable() binding but no category filter.
 
-**Tasks:**
+| Step | Status | Detail |
+|---|---|---|
+| 5.1 | ✓ | Confirm `GET /api/memory?query=roll` returns 47 filtered entries; `?category=daily` returns 1000; query + category params work |
+| 5.2 | ✓ | Add toolbar Menu category filter — derives unique categories from loaded entries, re-fetches with `listMemory(category:)` |
+| 5.3 | ✓ | Existing `.searchable()` passes search text as `query` param on submit |
+| 5.4 | ✓ | Write `testRadxaMemorySearch` + `testDockerMemorySearch` — verify category filter button exists when entries loaded |
+| 5.5 | ✓ | All existing memory + nav tour tests pass |
+| 5.6 | ✓ | `swiftformat --lint .` + `swiftlint --strict` clean |
+| 5.7 | ✓ | Commit + push: `phase 5: add memory category filter and search` |
 
-1. **Add `listMemoryCategories()` to `ManagementClient`**
-   ```swift
-   func listMemoryCategories() async throws -> [String]
-   ```
+### Files changed
 
-2. **Write UI test** (`testRadxaMemorySearch`)
-   - Navigate to memory, type a search term
-   - Assert the list updates
-
-3. **Add search bar to `MemoryListView`**
-   - `.searchable()` modifier on the List
-   - Debounced query → calls `listMemory(query:)`
-
-4. **Add category picker** (Segmented Picker or Menu)
-   - "All" + each available category
-   - Filters via `listMemory(category:)`
-
-5. **Quality gate:** `testRadxaMemorySearch` passes, existing memory test passes
-6. **Commit + push:** `phase 5: add memory search and category filter`
+- `Sources/ZeroControl/Views/Servers/MemoryListView.swift` — added category filter Menu, submits both query and category to API
+- `UITests/ZeroControlUITests.swift` — added memory search tests
 
 ---
 
@@ -320,7 +312,7 @@ Each of these becomes a future phase when the daemon ships support for the endpo
 [x] Phase 2: Cron Settings View
 [x] Phase 3: Session Search & Active Session Panel
 [x] Phase 4: Config Tree Explorer
-[ ] Phase 5: Memory Search & Category Filter
+[x] Phase 5: Memory Search & Category Filter
 [ ] Phase 6: Channel Enable/Disable Toggle
 [ ] Phase 7: Daemon Admin Actions (Restart / Shutdown)
 [ ] Phase 8: Aggregate Dashboard Metrics
