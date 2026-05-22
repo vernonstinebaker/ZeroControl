@@ -235,25 +235,27 @@ Also included: `POST /admin/reload` (already existed).
 
 ---
 
-## Phase 8: Aggregate Dashboard Metrics
+## Phase 8: Aggregate Dashboard Metrics (✓ Complete)
 
-**API:** `GET /api/dashboard` (503 — stub), plus existing per-server `GET /api/status`
-and `GET /health`
+**API:** Per-server `GET /api/status`, `GET /api/channels`, `GET /api/sessions`, `GET /api/cron`, `GET /api/skills/bundles`
+(composed via `ServerStatusViewModel.pollAll()`).
 
-**Gap:** The Dashboard shows per-server cards; there is no aggregate cross-server view.
-While `api/dashboard` is a stub, the data can be composed from existing endpoints.
+**Gap:** The Dashboard showed per-server cards but no cross-server aggregate totals.
 
-**Tasks:**
+| Step | Status | Detail |
+|---|---|---|
+| 8.1 | ✓ | Add `fleetSummary` GlassCard to DashboardView — aggregates channels, sessions, cron jobs, skills across all servers |
+| 8.2 | ✓ | Health distribution bar: healthy/degraded/offline counts with colored dots |
+| 8.3 | ✓ | Version distribution: unique sorted versions from all servers |
+| 8.4 | ✓ | Write `testDockerDashboardAggregates` — verify "Fleet Summary", metric tiles, health indicators |
+| 8.5 | ✓ | Management links test passes |
+| 8.6 | ✓ | `swiftformat --lint .` + `swiftlint --strict` clean |
+| 8.7 | ✓ | Commit + push |
 
-1. **Add `ServerStatusViewModel.pollAll()`** — already exists, returns per-server summary
-2. **Extend `DashboardView`** to show aggregate metrics:
-   - Total servers, total channels, total cron jobs, total sessions (summed)
-   - Health bar: green/yellow/red count
-   - Version distribution
-3. **Add refresh** — already has `.refreshable`
-4. **Write UI test** (`testDashboardAggregates`)
-5. **Quality gate:** `testDashboardAggregates` passes
-6. **Commit + push:** `phase 8: add aggregate dashboard metrics`
+### Files changed
+
+- `Sources/ZeroControl/App.swift` — added `fleetSummary` to DashboardView with aggregate metrics
+- `UITests/ZeroControlUITests.swift` — added dashboard aggregate test
 
 ---
 
@@ -306,7 +308,7 @@ Each of these becomes a future phase when the daemon ships support for the endpo
 [x] Phase 5: Memory Search & Category Filter
 [x] Phase 6: Channel Enable/Disable Toggle
 [x] Phase 7: Daemon Admin Actions (Restart / Shutdown)
-[ ] Phase 8: Aggregate Dashboard Metrics
+[x] Phase 8: Aggregate Dashboard Metrics
 [ ] Phase 9: Config Export/Import
 [ ] (backlog) Alert/Notification Inbox
 [ ] (backlog) Activity Feed
