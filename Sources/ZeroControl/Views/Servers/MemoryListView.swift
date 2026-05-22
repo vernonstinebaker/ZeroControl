@@ -4,15 +4,24 @@ struct MemoryListView: View {
     let server: ServerConnection
     let authToken: String
     @State private var entries: [MemoryEntry] = []
+    @State private var categories: [String] = []
     @State private var isLoading = false
     @State private var searchText = ""
+    @State private var selectedCategory: String?
     @State private var errorMessage: String?
     @State private var showAddSheet = false
+
+    private var availableCategories: [String] {
+        ["All"] + categories.sorted()
+    }
 
     var body: some View {
         List {
             if isLoading {
-                Section { HStack { Spacer(); ProgressView(); Spacer() } }
+                Section { HStack { Spacer()
+                    ProgressView()
+                    Spacer()
+                } }
             }
             ForEach(entries) { entry in
                 VStack(alignment: .leading, spacing: 4) {
@@ -38,29 +47,57 @@ struct MemoryListView: View {
             }
         }
         .overlay {
-            if !isLoading && entries.isEmpty {
+            if !isLoading, entries.isEmpty {
                 ContentUnavailableView(
-                    "No Memory Entries",
+                    searchText.isEmpty && selectedCategory == nil ? "No Memory Entries" : "No Results",
                     systemImage: "brain",
-                    description: Text("The agent has no stored memories")
+                    description: Text(
+                        searchText.isEmpty && selectedCategory == nil
+                            ? "The agent has no stored memories"
+                            : "No memories match the current filter"
+                    )
                 )
             }
         }
         .navigationTitle("Memory")
-        .searchable(text: $searchText, prompt: "Search memories")
+        .searchable(text: $searchText, placement: .automatic, prompt: "Search memories")
         .onSubmit(of: .search) { Task { await load() } }
-        .refreshable { await load() }
-        .task { await load() }
         .toolbar {
+            ToolbarItem(placement: .automatic) {
+                Menu {
+                    ForEach(availableCategories, id: \.self) { cat in
+                        Button {
+                            selectedCategory = cat == "All" ? nil : cat
+                            Task { await load() }
+                        } label: {
+                            if (cat == "All" && selectedCategory == nil) || cat == selectedCategory {
+                                Label(cat, systemImage: "checkmark")
+                            } else {
+                                Text(cat)
+                            }
+                        }
+                    }
+                } label: {
+                    Label(selectedCategory ?? "Category", systemImage: "line.3.horizontal.decrease.circle")
+                }
+                .accessibilityIdentifier("memory_category_filter")
+            }
             ToolbarItem(placement: .automatic) {
                 Button { showAddSheet = true } label: { Image(systemName: "plus") }
             }
         }
+        .refreshable { await load() }
+        .task { await load() }
         .sheet(isPresented: $showAddSheet) {
             AddMemorySheet { key, content, category in
                 Task {
                     let client = ManagementClient(baseURL: server.url, token: authToken)
-                    try? await client.storeMemory(key: key, content: content, category: category.isEmpty ? nil : category, agent: nil)
+                    try? await client.storeMemory(
+                        key: key,
+                        content: content,
+                        category: category.isEmpty ? nil : category,
+                        agent: nil
+                    )
                     showAddSheet = false
                     await load()
                 }
@@ -73,7 +110,12 @@ struct MemoryListView: View {
         errorMessage = nil
         do {
             let client = ManagementClient(baseURL: server.url, token: authToken)
-            entries = try await client.listMemory(query: searchText.isEmpty ? nil : searchText)
+            entries = try await client.listMemory(
+                query: searchText.isEmpty ? nil : searchText,
+                category: selectedCategory
+            )
+            let uniqueCats = Set(entries.compactMap(\.category))
+            categories = uniqueCats.sorted()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -97,7 +139,9 @@ struct AddMemorySheet: View {
     @State private var content = ""
     @State private var category = ""
 
-    var canSave: Bool { !key.trimmingCharacters(in: .whitespaces).isEmpty && !content.trimmingCharacters(in: .whitespaces).isEmpty }
+    var canSave: Bool {
+        !key.trimmingCharacters(in: .whitespaces).isEmpty && !content.trimmingCharacters(in: .whitespaces).isEmpty
+    }
 
     var body: some View {
         NavigationStack {
@@ -117,17 +161,17 @@ struct AddMemorySheet: View {
             }
             .navigationTitle("Add Memory")
             #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
+                .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { dismiss() }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save") { onSave(key.trimmingCharacters(in: .whitespaces), content, category) }
+                            .disabled(!canSave)
+                    }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { onSave(key.trimmingCharacters(in: .whitespaces), content, category) }
-                        .disabled(!canSave)
-                }
-            }
         }
     }
 }

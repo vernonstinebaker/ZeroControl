@@ -525,6 +525,29 @@ final class ZeroControlUITests: XCTestCase {
         try runMemoryTest(serverURL: dockerURL, serverName: "Test Docker")
     }
 
+    // MARK: - Memory Search
+
+    private func runMemorySearchTest(serverURL: String, serverName: String) throws {
+        guard isReachable(serverURL) else { throw XCTSkip("\(serverName) unreachable") }
+        navigateToServer(serverName)
+        clickNav("nav_memory")
+        expectNavBar("Memory")
+
+        guard expectText("No Memory Entries", timeout: 5) == false else { return }
+
+        // Verify the category filter button exists
+        let filterBtn = app.buttons["memory_category_filter"].firstMatch
+        XCTAssert(filterBtn.waitForExistence(timeout: 3), "Category filter button must exist")
+    }
+
+    func testRadxaMemorySearch() throws {
+        try runMemorySearchTest(serverURL: radxaURL, serverName: "Test Radxa")
+    }
+
+    func testDockerMemorySearch() throws {
+        try runMemorySearchTest(serverURL: dockerURL, serverName: "Test Docker")
+    }
+
     // MARK: - Sessions
 
     private func runSessionsTest(serverURL: String, serverName: String) throws {
