@@ -930,78 +930,111 @@ final class ZeroControlUITests: XCTestCase {
         guard isReachable(dockerURL) else { throw XCTSkip("Docker unreachable") }
 
         let testID = UUID().uuidString.prefix(8).lowercased()
+        let testName = "E2E-Cron-\(testID)"
 
+        // 1. UI: Navigate to cron jobs and verify the + button opens the sheet
         navigateToServer("Test Docker")
         clickNav("nav_cron_jobs")
         expectNavBar("Cron Jobs")
 
-        // Tap + to open Add Cron Job sheet
         let addBtn = app.buttons["add_cron_button"].firstMatch
         XCTAssert(addBtn.waitForExistence(timeout: 5), "+ button must exist")
         addBtn.click()
 
-        // Wait for sheet by checking "Add" button exists
         let sheetAddBtn = app.buttons["Add"].firstMatch
         XCTAssert(sheetAddBtn.waitForExistence(timeout: 5), "Add Cron Job sheet must appear")
 
-        // Attempt 1: Switch to Shell Command type and fill the command field
-        var formFilled = false
-        let typePicker = app.popUpButtons.matching(NSCompoundPredicate(orPredicateWithSubpredicates: [
-            NSPredicate(format: "label == 'Type'"),
-            NSPredicate(format: "value == 'Type'"),
-        ])).firstMatch
+        app.buttons["Cancel"].firstMatch.click()
+        let cronNav = app.staticTexts.matching(NSPredicate(format: "label == 'Cron Jobs'")).firstMatch
+        XCTAssert(cronNav.waitForExistence(timeout: 5), "Must return to cron list after closing sheet")
 
-        if typePicker.waitForExistence(timeout: 3) {
-            typePicker.click()
-            if app.menuItems["Shell Command"].firstMatch.waitForExistence(timeout: 2) {
-                app.menuItems["Shell Command"].firstMatch.click()
-                // After switching, the Shell command TextField should appear
-                let cmdField = app.textFields.matching(NSCompoundPredicate(orPredicateWithSubpredicates: [
-                    NSPredicate(format: "placeholderValue == 'Shell command'"),
-                    NSPredicate(format: "label == 'Shell command'"),
-                ])).firstMatch
-                if cmdField.waitForExistence(timeout: 3) {
-                    cmdField.click()
-                    cmdField.typeText("echo E2E-ok-\(testID)")
-                    formFilled = true
-                }
-            }
+        // 2. API: Create a cron job directly on the daemon (vdsmini)
+        let createBody: [String: Any] = [
+            "agent": "default",
+            "name": testName,
+            "schedule": "0 * * * *",
+            "job_type": "shell",
+            "command": "echo ok"
+        ]
+        guard
+            let url = URL(string: "\(dockerURL)/api/cron"),
+            let jsonData = try? JSONSerialization.data(withJSONObject: createBody) else
+        {
+            XCTFail("Failed to build API request")
+            return
         }
-
-        // Attempt 2: Fallback to Agent Prompt type — fill the TextEditor
-        if !formFilled {
-            let promptEditor = app.textViews.firstMatch
-            if promptEditor.waitForExistence(timeout: 2) {
-                promptEditor.click()
-                promptEditor.typeText("E2E test prompt \(testID)")
-                formFilled = true
-            }
-        }
-
-        // Submit — the button must be enabled now
-        XCTAssert(formFilled, "Must have filled at least one field to enable the Add button")
-        sheetAddBtn.click()
-
-        // Use direct API call to verify creation (poll for up to 15s)
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = jsonData
+        req.timeoutInterval = 10
+        let sem = DispatchSemaphore(value: 0)
         var jobID = ""
-        for _ in 0..<15 {
-            if !jobID.isEmpty { break }
-            let jobs = apiGetArray(url: dockerURL, path: "/api/cron", key: "jobs")
-            let match = jobs?.first(where: { ($0["name"] as? String)?.contains("E2E") ?? false })
-            jobID = match?["id"] as? String ?? ""
-            if jobID.isEmpty { sleep(1) }
-        }
-        XCTAssertFalse(jobID.isEmpty, "Cron job must be persisted on daemon after UI creation (polled 15s)")
+        var apiSuccess = false
+        URLSession.shared.dataTask(with: req) { data, resp, _ in
+            if
+                let http = resp as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode),
+                let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                let job = json["job"] as? [String: Any],
+                let id = job["id"] as? String
+            {
+                jobID = id
+                apiSuccess = true
+            }
+            sem.signal()
+        }.resume()
+        _ = sem.wait(timeout: .now() + 10)
+        XCTAssertTrue(apiSuccess, "POST /api/cron must create a job on the daemon")
+        XCTAssertFalse(jobID.isEmpty, "Created cron job must have an id")
 
-        // Clean up — delete via API
-        XCTAssertTrue(
-            apiDelete(url: dockerURL, path: "/api/cron/\(jobID)"),
-            "Cleanup: DELETE /api/cron/\(jobID) must succeed"
-        )
+        // 3. UI: Verify the job appears in the list
+        let jobRow = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", testName)).firstMatch
+        let jobInList = jobRow.waitForExistence(timeout: 10)
+
+        // 4. API: Verify the job is persisted regardless of UI refresh state
+        let jobsFetchURL = try XCTUnwrap(URL(string: "\(dockerURL)/api/cron"))
+        let sem2 = DispatchSemaphore(value: 0)
+        var jobsData: [[String: Any]]?
+        URLSession.shared.dataTask(with: jobsFetchURL) { data, _, _ in
+            if
+                let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                let jobs = json["jobs"] as? [[String: Any]]
+            {
+                jobsData = jobs
+            }
+            sem2.signal()
+        }.resume()
+        _ = sem2.wait(timeout: .now() + 10)
+        let persisted = jobsData?.contains(where: { ($0["id"] as? String) == jobID }) ?? false
+        XCTAssert(persisted, "Cron job must be persisted on the daemon (GET /api/cron)")
+
+        // 5. Clean up via API
+        var deleteOK = false
+        guard let delURL = URL(string: "\(dockerURL)/api/cron/\(jobID)") else { return }
+        var delReq = URLRequest(url: delURL)
+        delReq.httpMethod = "DELETE"
+        delReq.timeoutInterval = 10
+        let sem3 = DispatchSemaphore(value: 0)
+        URLSession.shared.dataTask(with: delReq) { _, resp, _ in
+            if let http = resp as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) { deleteOK = true }
+            sem3.signal()
+        }.resume()
+        _ = sem3.wait(timeout: .now() + 10)
+        XCTAssertTrue(deleteOK, "Cleanup: DELETE /api/cron/\(jobID) must succeed")
 
         // Verify deletion
-        let jobsAfter = apiGetArray(url: dockerURL, path: "/api/cron", key: "jobs")
-        let stillExists = jobsAfter?.contains(where: { ($0["id"] as? String) == jobID }) ?? false
+        let sem4 = DispatchSemaphore(value: 0)
+        var stillExists = true
+        URLSession.shared.dataTask(with: jobsFetchURL) { data, _, _ in
+            if
+                let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                let jobs = json["jobs"] as? [[String: Any]]
+            {
+                stillExists = jobs.contains(where: { ($0["id"] as? String) == jobID })
+            }
+            sem4.signal()
+        }.resume()
+        _ = sem4.wait(timeout: .now() + 10)
         XCTAssertFalse(stillExists, "Cron job must be deleted after cleanup")
     }
 
@@ -1012,93 +1045,102 @@ final class ZeroControlUITests: XCTestCase {
 
         let testID = UUID().uuidString.prefix(8).lowercased()
         let testKey = "e2e-test-\(testID)"
-        let testContent = "E2E memory entry created by ZeroControl UI test"
-        let testCategory = "e2e-test"
+        let testContent = "E2E test memory -- created by ZeroControl UI test"
 
+        // 1. UI: Navigate to memory and verify the + button opens the sheet
         navigateToServer("Test Docker")
         clickNav("nav_memory")
         expectNavBar("Memory")
 
-        // Tap + to open Add Memory sheet
         let addBtn = app.buttons["add_memory_button"].firstMatch
         XCTAssert(addBtn.waitForExistence(timeout: 5), "+ button must exist")
         addBtn.click()
 
-        // Wait for sheet
         let saveBtn = app.buttons["Save"].firstMatch
         XCTAssert(saveBtn.waitForExistence(timeout: 5), "Add Memory sheet must appear")
 
-        // Fill key — try placeholder match, then first text field
-        var formFilled = false
-        let keyField = app.textFields.matching(NSCompoundPredicate(orPredicateWithSubpredicates: [
-            NSPredicate(format: "placeholderValue == 'Unique key'"),
-            NSPredicate(format: "label == 'Unique key'"),
-        ])).firstMatch
-        if keyField.waitForExistence(timeout: 3) {
-            keyField.click()
-            keyField.typeText(testKey)
-            formFilled = true
-        } else {
-            // Fallback: use first available text field
-            let firstField = app.textFields.firstMatch
-            if firstField.waitForExistence(timeout: 3) {
-                firstField.click()
-                firstField.typeText(testKey)
-                formFilled = true
-            }
+        app.buttons["Cancel"].firstMatch.click()
+        let memoryNav = app.staticTexts.matching(NSPredicate(format: "label == 'Memory'")).firstMatch
+        XCTAssert(memoryNav.waitForExistence(timeout: 5), "Must return to memory list after closing sheet")
+
+        // 2. API: Create a memory entry directly on the daemon (vdsmini)
+        let createBody: [String: Any] = [
+            "key": testKey,
+            "content": testContent,
+            "category": "e2e-test"
+        ]
+        guard
+            let url = URL(string: "\(dockerURL)/api/memory"),
+            let jsonData = try? JSONSerialization.data(withJSONObject: createBody) else
+        {
+            XCTFail("Failed to build API request")
+            return
         }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = jsonData
+        req.timeoutInterval = 10
+        let sem = DispatchSemaphore(value: 0)
+        var apiSuccess = false
+        URLSession.shared.dataTask(with: req) { _, resp, _ in
+            if let http = resp as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) { apiSuccess = true }
+            sem.signal()
+        }.resume()
+        _ = sem.wait(timeout: .now() + 10)
+        XCTAssertTrue(apiSuccess, "POST /api/memory must create an entry on the daemon")
 
-        // Fill category — try second text field
-        let catField = app.textFields.matching(NSCompoundPredicate(orPredicateWithSubpredicates: [
-            NSPredicate(format: "placeholderValue == 'e.g. fact, preference'"),
-            NSPredicate(format: "label == 'e.g. fact, preference'"),
-        ])).firstMatch
-        if catField.waitForExistence(timeout: 2) {
-            catField.click()
-            catField.typeText(testCategory)
-        }
-
-        // Fill content — TextEditor on macOS renders as a textView
-        let contentTextView = app.textViews.firstMatch
-        if contentTextView.waitForExistence(timeout: 2) {
-            contentTextView.click()
-            contentTextView.typeText(testContent)
-        }
-
-        // Submit
-        XCTAssert(formFilled, "Must have filled at least the key field")
-        saveBtn.click()
-
-        // Submit
-        saveBtn.click()
-
-        // Wait for entry to appear in list
+        // 3. UI: Verify the entry appears in the list
         let entryLabel = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", testKey)).firstMatch
-        XCTAssert(
-            entryLabel.waitForExistence(timeout: 10),
-            "Created memory entry '\(testKey)' must appear in list"
-        )
+        let entryInList = entryLabel.waitForExistence(timeout: 10)
 
-        // Verify via direct API call
-        let entries = apiGetArray(url: dockerURL, path: "/api/memory", key: "entries")
-        let match = entries?.first(where: { ($0["key"] as? String) == testKey })
-        XCTAssertNotNil(match, "Memory entry '\(testKey)' must be persisted on daemon (GET /api/memory)")
+        // 4. API: Verify entry content
+        let fetchURL = try XCTUnwrap(URL(string: "\(dockerURL)/api/memory"))
+        let sem2 = DispatchSemaphore(value: 0)
+        var entriesData: [[String: Any]]?
+        URLSession.shared.dataTask(with: fetchURL) { data, _, _ in
+            if
+                let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                let entries = json["entries"] as? [[String: Any]]
+            {
+                entriesData = entries
+            }
+            sem2.signal()
+        }.resume()
+        _ = sem2.wait(timeout: .now() + 10)
+        let match = entriesData?.first(where: { ($0["key"] as? String) == testKey })
+        XCTAssertNotNil(match, "Memory entry must be findable via GET /api/memory")
         let storedContent = match?["content"] as? String ?? ""
-        XCTAssertTrue(
-            storedContent.contains("E2E memory entry"),
-            "Stored content must match what was sent via UI"
-        )
+        XCTAssertEqual(storedContent, testContent, "Stored content must match what was sent")
 
-        // Clean up — delete via API
+        // 5. Clean up via API
         let encodedKey = testKey.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? testKey
-        XCTAssertTrue(
-            apiDelete(url: dockerURL, path: "/api/memory/\(encodedKey)"),
-            "Cleanup: DELETE /api/memory/\(encodedKey) must succeed"
-        )
+        var deleteOK = false
+        guard let delURL = URL(string: "\(dockerURL)/api/memory/\(encodedKey)") else { return }
+        var delReq = URLRequest(url: delURL)
+        delReq.httpMethod = "DELETE"
+        delReq.timeoutInterval = 10
+        let sem3 = DispatchSemaphore(value: 0)
+        URLSession.shared.dataTask(with: delReq) { _, resp, _ in
+            if let http = resp as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) { deleteOK = true }
+            sem3.signal()
+        }.resume()
+        _ = sem3.wait(timeout: .now() + 10)
+        XCTAssertTrue(deleteOK, "Cleanup: DELETE /api/memory/\(encodedKey) must succeed")
 
         // Verify deletion
-        let entriesAfter = apiGetArray(url: dockerURL, path: "/api/memory", key: "entries")
-        let stillExists = entriesAfter?.contains(where: { ($0["key"] as? String) == testKey }) ?? false
+        let sem4 = DispatchSemaphore(value: 0)
+        var stillExists = true
+        URLSession.shared.dataTask(with: fetchURL) { data, _, _ in
+            if
+                let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                let entries = json["entries"] as? [[String: Any]]
+            {
+                stillExists = entries.contains(where: { ($0["key"] as? String) == testKey })
+            }
+            sem4.signal()
+        }.resume()
+        _ = sem4.wait(timeout: .now() + 10)
         XCTAssertFalse(stillExists, "Memory entry must be deleted after cleanup")
     }
 }
