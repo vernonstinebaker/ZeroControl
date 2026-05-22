@@ -412,6 +412,14 @@ final class ManagementClient: Sendable {
         try await post("/admin/reload")
     }
 
+    func restartDaemon() async throws -> AdminReloadResponse {
+        try await post("/admin/restart")
+    }
+
+    func shutdownDaemon() async throws -> AdminReloadResponse {
+        try await post("/admin/shutdown")
+    }
+
     // MARK: - Private helpers
 
     private func get<T: Decodable>(_ path: String) async throws -> T {

@@ -848,6 +848,13 @@ struct ServerDetailView: View {
     @State private var isLoadingInfo = false
     @State private var infoError: String?
     @State private var showDeleteConfirmation = false
+    @State private var adminError: String?
+    @State private var adminResult: String?
+
+    /// ManagementClient for this server.
+    private var client: ManagementClient {
+        ManagementClient(baseURL: server.url, token: managementToken ?? "")
+    }
 
     /// Resolves the auth token for this server: canonical `server.authToken` first,
     /// then UserDefaults fallback for users who paired before the token-persistence fix.
@@ -1031,6 +1038,34 @@ struct ServerDetailView: View {
             // ── Actions ───────────────────────────────────────────
             // NOTE: Chat server selection lives in the Chat tab's server picker (toolbar menu).
             // "Chat Server" and "New Chat Session" rows are intentionally absent — matches NullClawUI.
+            if managementToken != nil {
+                Section("Admin") {
+                    Button {
+                        Task { await performAdmin("Restart Daemon", action: { try await client.restartDaemon() }) }
+                    } label: {
+                        settingsRow("Restart Daemon", icon: "restart.circle", color: .orange)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("nav_admin_restart")
+                    Button {
+                        Task { await performAdmin("Shutdown Daemon", action: { try await client.shutdownDaemon() }) }
+                    } label: {
+                        settingsRow("Shutdown Daemon", icon: "power.circle", color: .red)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("nav_admin_shutdown")
+                }
+                if let err = adminError {
+                    Section {
+                        Label(err, systemImage: "exclamationmark.triangle").foregroundStyle(.red).font(.caption)
+                    }
+                }
+                if let result = adminResult {
+                    Section {
+                        Label(result, systemImage: "checkmark.circle").foregroundStyle(.green).font(.caption)
+                    }
+                }
+            }
             Section {
                 Button(role: .destructive) {
                     showDeleteConfirmation = true
@@ -1097,6 +1132,17 @@ struct ServerDetailView: View {
         if viewModel.serverManager.selectedChatServerID == server.id { return .yellow }
         if effectiveToken != nil { return .blue }
         return .gray
+    }
+
+    private func performAdmin(_ label: String, action: () async throws -> AdminReloadResponse) async {
+        adminError = nil
+        adminResult = nil
+        do {
+            let resp = try await action()
+            adminResult = resp.message
+        } catch {
+            adminError = error.localizedDescription
+        }
     }
 }
 

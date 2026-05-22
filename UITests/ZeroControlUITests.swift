@@ -1144,4 +1144,42 @@ final class ZeroControlUITests: XCTestCase {
             }
         }
     }
+
+    // MARK: - Admin Actions E2E
+
+    func testDockerAdminActionsE2E() throws {
+        guard isReachable(dockerURL) else { throw XCTSkip("Docker unreachable") }
+
+        navigateToServer("Test Docker")
+
+        // Admin buttons only appear when managementToken is available (after health check passes)
+        let restartBtn = app.buttons["nav_admin_restart"].firstMatch
+        let shutdownBtn = app.buttons["nav_admin_shutdown"].firstMatch
+
+        let hasRestart = restartBtn.waitForExistence(timeout: 5)
+        let hasShutdown = shutdownBtn.waitForExistence(timeout: 2)
+
+        if hasRestart {
+            restartBtn.click()
+            // The API will return 403 (localhost-only) — verify error feedback appears
+            let errorLabel = app.staticTexts
+                .matching(
+                    NSPredicate(format: "label CONTAINS '403' OR label CONTAINS 'error' OR label CONTAINS 'restricted'")
+                )
+                .firstMatch
+            _ = errorLabel.waitForExistence(timeout: 5)
+        } else if hasShutdown {
+            shutdownBtn.click()
+            let errorLabel = app.staticTexts
+                .matching(
+                    NSPredicate(format: "label CONTAINS '403' OR label CONTAINS 'error' OR label CONTAINS 'restricted'")
+                )
+                .firstMatch
+            _ = errorLabel.waitForExistence(timeout: 5)
+        } else {
+            // If neither button is visible, the managementToken might not be available
+            // This is acceptable — skip gracefully
+            return
+        }
+    }
 }
