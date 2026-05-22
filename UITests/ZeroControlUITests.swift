@@ -1062,41 +1062,4 @@ final class ZeroControlUITests: XCTestCase {
             }
         }
     }
-        var req = URLRequest(url: url)
-        req.httpMethod = "POST"
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.httpBody = jsonData
-        req.timeoutInterval = 10
-        let sem = DispatchSemaphore(value: 0)
-        let successBox = Box()
-        URLSession.shared.dataTask(with: req) { _, resp, _ in
-            if let http = resp as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) { successBox.flag = true }
-            sem.signal()
-        }.resume()
-        _ = sem.wait(timeout: .now() + 10)
-        XCTAssertTrue(successBox.flag, "POST /api/memory must create an entry on the daemon")
-
-        // 3. UI: Verify the entry appears in the list
-        let entryLabel = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", testKey)).firstMatch
-        _ = entryLabel.waitForExistence(timeout: 10)
-
-        // 4. API: Verify entry content
-        let entries = apiGetArray(url: dockerURL, path: "/api/memory", key: "entries")
-        let match = entries?.first(where: { ($0["key"] as? String) == testKey })
-        XCTAssertNotNil(match, "Memory entry must be findable via GET /api/memory")
-        let storedContent = match?["content"] as? String ?? ""
-        XCTAssertEqual(storedContent, testContent, "Stored content must match what was sent")
-
-        // 5. Clean up via API
-        let encodedKey = testKey.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? testKey
-        XCTAssertTrue(
-            apiDelete(url: dockerURL, path: "/api/memory/\(encodedKey)"),
-            "Cleanup: DELETE /api/memory/\(encodedKey) must succeed"
-        )
-        let entriesAfter = apiGetArray(url: dockerURL, path: "/api/memory", key: "entries")
-        XCTAssertFalse(
-            entriesAfter?.contains(where: { ($0["key"] as? String) == testKey }) ?? true,
-            "Memory entry must be deleted after cleanup"
-        )
-    }
 }
