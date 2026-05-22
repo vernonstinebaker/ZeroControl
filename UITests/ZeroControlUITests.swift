@@ -924,9 +924,9 @@ final class ZeroControlUITests: XCTestCase {
         return result
     }
 
-    /// Finds a text field by its placeholder value (macOS 26.5 renders SwiftUI TextField placeholder as `placeholderValue`, not `label`).
-    private func textFieldWithPlaceholder(_ placeholder: String) -> XCUIElement {
-        app.textFields.matching(NSPredicate(format: "placeholderValue == %@", placeholder)).firstMatch
+    /// Returns a text field by index in the accessibility tree.
+    private func textField(at index: Int) -> XCUIElement {
+        app.textFields.element(boundBy: index)
     }
 
     // MARK: - Cron Job Create E2E
@@ -951,9 +951,9 @@ final class ZeroControlUITests: XCTestCase {
         let sheetAddBtn = app.buttons["Add"].firstMatch
         XCTAssert(sheetAddBtn.waitForExistence(timeout: 5), "Add Cron Job sheet must appear")
 
-        // Fill name
-        let nameField = app.textFields.matching(NSPredicate(format: "label == %@ OR placeholderValue == %@ OR value == %@", "Name (optional)", "Name (optional)", "Name (optional)")).firstMatch
-        XCTAssert(nameField.waitForExistence(timeout: 5))
+        // Field 0: Name (optional)
+        let nameField = textField(at: 0)
+        XCTAssert(nameField.waitForExistence(timeout: 5), "Name field must exist")
         nameField.click()
         nameField.typeText(testName)
 
@@ -967,8 +967,8 @@ final class ZeroControlUITests: XCTestCase {
             }
         }
 
-        // Fill shell command
-        let cmdField = textFieldWithPlaceholder("Shell command")
+        // Field 1: Shell command (appears after switching type)
+        let cmdField = textField(at: 1)
         if cmdField.waitForExistence(timeout: 3) {
             cmdField.click()
             cmdField.typeText(testCommand)
@@ -1027,31 +1027,23 @@ final class ZeroControlUITests: XCTestCase {
         let saveBtn = app.buttons["Save"].firstMatch
         XCTAssert(saveBtn.waitForExistence(timeout: 5), "Add Memory sheet must appear")
 
-        // Fill key
-        let keyField = textFieldWithPlaceholder("Unique key")
-        XCTAssert(keyField.waitForExistence(timeout: 5))
+        // Field 0: Unique key
+        let keyField = textField(at: 0)
+        XCTAssert(keyField.waitForExistence(timeout: 5), "Key field must exist")
         keyField.click()
         keyField.typeText(testKey)
 
-        // Fill category
-        let catField = textFieldWithPlaceholder("e.g. fact, preference")
-        XCTAssert(catField.waitForExistence(timeout: 3))
+        // Field 1: Category (e.g. fact, preference)
+        let catField = textField(at: 1)
+        XCTAssert(catField.waitForExistence(timeout: 3), "Category field must exist")
         catField.click()
         catField.typeText(testCategory)
 
-        // Fill content — TextEditor on macOS may be a textView or scrollView
-        // Try textViews first, then textFields as fallback
+        // Fill content — TextEditor on macOS may be a textView
         let contentTextView = app.textViews.firstMatch
         if contentTextView.waitForExistence(timeout: 2) {
             contentTextView.click()
             contentTextView.typeText(testContent)
-        } else {
-            // Fallback: try finding a text field inside the sheet
-            let contentField = app.textFields.matching(NSPredicate(format: "placeholderValue == %@", "")).firstMatch
-            if contentField.waitForExistence(timeout: 2) {
-                contentField.click()
-                contentField.typeText(testContent)
-            }
         }
 
         // Submit
