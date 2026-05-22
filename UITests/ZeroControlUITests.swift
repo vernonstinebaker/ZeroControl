@@ -117,7 +117,8 @@ final class ZeroControlUITests: XCTestCase {
     private func clickNav(_ id: String) {
         let btn = app.buttons[id].firstMatch
         XCTAssert(btn.waitForExistence(timeout: 8), "Nav link '\(id)' not found")
-        btn.click()
+        // Re-query to avoid stale reference (SwiftUI recycles NavigationLinks on re-render)
+        app.buttons[id].firstMatch.click()
     }
 
     /// NavigationStack back button (chevron) on macOS 26.5.
