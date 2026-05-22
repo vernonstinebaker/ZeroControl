@@ -1182,4 +1182,37 @@ final class ZeroControlUITests: XCTestCase {
             return
         }
     }
+
+    // MARK: - Dashboard Aggregate Metrics
+
+    func testDockerDashboardAggregates() throws {
+        guard isReachable(dockerURL) else { throw XCTSkip("Docker unreachable") }
+
+        // Navigate to Dashboard via sidebar
+        let dashBtn = buttonLabel("Dashboard")
+        XCTAssert(dashBtn.waitForExistence(timeout: 8), "Dashboard button must exist in sidebar")
+        dashBtn.click()
+
+        // Wait for the dashboard to load — the header should appear
+        let headerExists = expectText("ZeroClaw Fleet", timeout: 8)
+        XCTAssert(headerExists, "Dashboard header must appear")
+
+        // Check fleet summary section
+        let hasSummary = expectText("Fleet Summary", timeout: 8)
+        if hasSummary {
+            // Aggregate metric tiles
+            let hasChannels = expectText("Channels", timeout: 3)
+            let hasSessions = expectText("Sessions", timeout: 2)
+            let hasCron = expectText("Cron Jobs", timeout: 2)
+            let hasSkills = expectText("Skills", timeout: 2)
+            XCTAssert(
+                hasChannels || hasSessions || hasCron || hasSkills,
+                "Fleet Summary must show at least one aggregate metric"
+            )
+
+            // Health indicators
+            let hasHealthy = expectText("Healthy", timeout: 2)
+            XCTAssert(hasHealthy, "Fleet Summary must show Healthy count")
+        }
+    }
 }

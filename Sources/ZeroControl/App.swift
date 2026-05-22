@@ -318,6 +318,7 @@ struct DashboardView: View {
                     )
                     .frame(maxWidth: .infinity, minHeight: 320)
                 } else {
+                    fleetSummary
                     LazyVStack(spacing: DesignTokens.Spacing.md) {
                         ForEach(viewModel.serverManager.servers) { server in
                             DashboardServerCard(
@@ -358,6 +359,56 @@ struct DashboardView: View {
                     Text(viewModel.serverManager.servers.count == 1 ? "Configured Server" : "Configured Servers")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private var fleetSummary: some View {
+        let summaries = viewModel.serverManager.servers.compactMap { viewModel.serverStatusVM.summary(for: $0) }
+        let totalChannels = summaries.compactMap(\.channelCount).reduce(0, +)
+        let totalSessions = summaries.compactMap(\.sessionCount).reduce(0, +)
+        let totalCron = summaries.compactMap(\.cronJobCount).reduce(0, +)
+        let totalSkills = summaries.compactMap(\.skillBundleCount).reduce(0, +)
+        let healthy = summaries.filter(\.health.isHealthy).count
+        let degraded = summaries.count(where: { if case .degraded = $0.health { true } else { false } })
+        let offline = summaries.count(where: { if case .offline = $0.health { true } else { false } })
+        let versions = Set(summaries.compactMap(\.version)).sorted()
+
+        return GlassCard {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+                Text("Fleet Summary")
+                    .font(.headline.weight(.semibold))
+                HStack(spacing: DesignTokens.Spacing.sm) {
+                    DashboardMetricTile(title: "Channels", value: "\(totalChannels)")
+                    DashboardMetricTile(title: "Sessions", value: "\(totalSessions)")
+                    DashboardMetricTile(title: "Cron Jobs", value: "\(totalCron)")
+                    DashboardMetricTile(title: "Skills", value: "\(totalSkills)")
+                }
+                HStack(spacing: DesignTokens.Spacing.sm) {
+                    HStack(spacing: 4) {
+                        Circle().fill(.green).frame(width: 8, height: 8)
+                        Text("\(healthy)").font(.callout.monospacedDigit().weight(.medium))
+                        Text("Healthy").font(.caption).foregroundStyle(.secondary)
+                    }
+                    HStack(spacing: 4) {
+                        Circle().fill(.orange).frame(width: 8, height: 8)
+                        Text("\(degraded)").font(.callout.monospacedDigit().weight(.medium))
+                        Text("Degraded").font(.caption).foregroundStyle(.secondary)
+                    }
+                    HStack(spacing: 4) {
+                        Circle().fill(.red).frame(width: 8, height: 8)
+                        Text("\(offline)").font(.callout.monospacedDigit().weight(.medium))
+                        Text("Offline").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                if !versions.isEmpty {
+                    HStack(spacing: 4) {
+                        Image(systemName: "tag").font(.caption).foregroundStyle(.tertiary)
+                        Text(versions.joined(separator: ", "))
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
         }
