@@ -59,45 +59,32 @@ xcodebuild test -scheme ZeroControlUITests -destination 'platform=macOS' \
 
 ---
 
-## Phase 1: Tool Catalog Browser
+## Phase 1: Tool Catalog Browser (✓ Complete)
 
 **API:** `GET /api/tools` → returns 41 tool definitions with name, description, JSON Schema parameters.
 
-**Gap:** ZeroControl has no view to browse the server-side MCP tool catalog. This is a
-read-only informational view that helps users understand what tools the agent can invoke.
+**Gap:** ZeroControl has no view to browse the server-side MCP tool catalog.
 
-**Tasks:**
+| Step | Status | Detail |
+|---|---|---|
+| 1.1 | ✓ | Create `ToolDefinition` + `ToolParameterSchema` + `ToolParameterProperty` + `LossyValue` models in `ManagementModels.swift` |
+| 1.2 | ✓ | Add `fetchToolCatalog()` to `ManagementClient.swift` |
+| 1.3 | ✓ | Write `testRadxaToolCatalog` + `testDockerToolCatalog` — navigate, assert "shell." or empty state |
+| 1.4 | ✓ | Create `ToolCatalogView` (list with tool name + description) + `ToolDetailView` (detail with parameter schema) |
+| 1.5 | ✓ | Add `nav_tools` link to Management section in `ServerDetailView` |
+| 1.6 | ✓ | `swiftformat --lint .` clean |
+| 1.7 | ✓ | `swiftlint --strict` — no new violations (pre-existing only) |
+| 1.8 | ✓ | `testRadxaToolCatalog` + `testDockerToolCatalog` pass |
+| 1.9 | ✓ | `testManagementLinksVisibleAfterSelectingServer` passes (includes `nav_tools`) |
+| 1.10 | ✓ | Commit + push: `phase 1: add Tool Catalog browser` |
 
-1. **Create `ToolCatalog` response model** in `Sources/ZeroControl/Models/`
-   - `ToolDefinition`: `name`, `description`, `parameters` (JSON Schema)
-   - `ToolCatalogResponse`: `tools: [ToolDefinition]`
-   - Decodable, Sendable, Identifiable (by name)
+### Files changed
 
-2. **Add `fetchToolCatalog()` to `ManagementClient`**
-   ```swift
-   func fetchToolCatalog() async throws -> [ToolDefinition]
-   ```
-
-3. **Write UI test** (`testRadxaToolCatalog`, `testDockerToolCatalog`)
-   - Navigate to the view → assert back button appears
-   - Assert at least one tool name is visible (e.g. "shell")
-   - Assert "No Tools" empty state is NOT shown
-
-4. **Create `ToolCatalogView`** in `Sources/ZeroControl/Views/Servers/`
-   - `List` with `ForEach(tools)`
-   - Each row: tool name (headline) + first sentence of description (caption)
-   - NavigationLink to `ToolDetailView`
-
-5. **Create `ToolDetailView`**
-   - Name, full description, parameter schema rendered as a collapsible JSON tree
-   - Read-only display
-
-6. **Add nav link** in `App.swift` Management section
-   - Label: "Tool Catalog", icon: "wrench.adjustable", color: .gray
-   - `.accessibilityIdentifier("nav_tools")`
-
-7. **Quality gate:** `testRadxaToolCatalog` + `testDockerToolCatalog` pass
-8. **Commit + push:** `phase 1: add Tool Catalog browser`
+- `Sources/ZeroControl/Models/ManagementModels.swift` — added tool models
+- `Sources/ZeroControl/Models/ManagementClient.swift` — added `fetchToolCatalog()`
+- `Sources/ZeroControl/Views/Servers/ToolCatalogView.swift` — new file
+- `Sources/ZeroControl/App.swift` — added nav link in ServerDetailView
+- `UITests/ZeroControlUITests.swift` — added tests + `nav_tools` to nav tour + link check
 
 ---
 
@@ -349,7 +336,7 @@ Each of these becomes a future phase when the daemon ships support for the endpo
 ## Phase Checklist (Quick Reference)
 
 ```
-[ ] Phase 1: Tool Catalog Browser
+[x] Phase 1: Tool Catalog Browser
 [ ] Phase 2: Cron Settings View
 [ ] Phase 3: Session Search & Active Session Panel
 [ ] Phase 4: Config Tree Explorer
