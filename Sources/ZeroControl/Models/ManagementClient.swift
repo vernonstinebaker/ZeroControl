@@ -397,6 +397,10 @@ final class ManagementClient: Sendable {
         return resp.channels
     }
 
+    func setChannelEnabled(name: String, enabled: Bool) async throws {
+        try await setConfigProperty(path: "channels.\(name).enabled", value: PropValue(enabled))
+    }
+
     // MARK: - Config (reload)
 
     func checkReloadStatus() async throws -> Bool {

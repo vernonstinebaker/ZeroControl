@@ -549,6 +549,88 @@ final class ZeroControlUITests: XCTestCase {
         try runMemorySearchTest(serverURL: dockerURL, serverName: "Test Docker")
     }
 
+    // MARK: - Channel Toggle E2E
+
+    func testDockerChannelToggleE2E() throws {
+        guard isReachable(dockerURL) else { throw XCTSkip("Docker unreachable") }
+
+        let channelName = "discord.default"
+        let toggleID = "channel_toggle_discord_default"
+
+        navigateToServer("Test Docker")
+        clickNav("nav_channels")
+        expectNavBar("Channels")
+
+        // Verify the channel exists and toggle is visible
+        let channelLabel = app.staticTexts.matching(NSPredicate(format: "label == %@", channelName)).firstMatch
+        guard channelLabel.waitForExistence(timeout: 8) else { throw XCTSkip("Channel '\(channelName)' not found") }
+
+        let toggle = app.switches[toggleID].firstMatch
+        XCTAssert(toggle.waitForExistence(timeout: 3), "Channel toggle for '\(channelName)' must exist")
+
+        // Read current state via API
+        let configPath = "channels.discord.default.enabled"
+        guard let configURL = URL(string: "\(dockerURL)/api/config/prop?path=\(configPath)") else {
+            XCTFail("Invalid URL")
+            return
+        }
+        let sem = DispatchSemaphore(value: 0)
+        var originalEnabled = true
+        URLSession.shared.dataTask(with: configURL) { data, _, _ in
+            if
+                let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                let val = json["value"] as? Bool
+            {
+                originalEnabled = val
+            }
+            sem.signal()
+        }.resume()
+        _ = sem.wait(timeout: .now() + 10)
+
+        // Toggle the switch
+        toggle.click()
+        // Wait for the API call to complete and UI to update
+        Thread.sleep(forTimeInterval: 1.5)
+
+        // Verify via API that state changed
+        var newEnabled = originalEnabled
+        let sem2 = DispatchSemaphore(value: 0)
+        URLSession.shared.dataTask(with: configURL) { data, _, _ in
+            if
+                let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                let val = json["value"] as? Bool
+            {
+                newEnabled = val
+            }
+            sem2.signal()
+        }.resume()
+        _ = sem2.wait(timeout: .now() + 10)
+        XCTAssertNotEqual(newEnabled, originalEnabled, "Channel enabled state must change after toggle")
+
+        // Toggle back to restore original state
+        toggle.click()
+        Thread.sleep(forTimeInterval: 1.5)
+
+        // Verify restored
+        var restoredEnabled = newEnabled
+        let sem3 = DispatchSemaphore(value: 0)
+        URLSession.shared.dataTask(with: configURL) { data, _, _ in
+            if
+                let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                let val = json["value"] as? Bool
+            {
+                restoredEnabled = val
+            }
+            sem3.signal()
+        }.resume()
+        _ = sem3.wait(timeout: .now() + 10)
+        XCTAssertEqual(
+            restoredEnabled,
+            originalEnabled,
+            "Channel must be restored to original state after second toggle"
+        )
+    }
+
     // MARK: - Sessions
 
     private func runSessionsTest(serverURL: String, serverName: String) throws {
