@@ -88,32 +88,29 @@ xcodebuild test -scheme ZeroControlUITests -destination 'platform=macOS' \
 
 ---
 
-## Phase 2: Cron Settings View
+## Phase 2: Cron Settings View (✓ Complete)
 
 **API:** `GET /api/cron/settings`, `PATCH /api/cron/settings`
 
 **Gap:** `ManagementClient` already has `getCronSettings()` and `patchCronSettings()`,
 but there is no view to edit cron scheduler settings (concurrency, timeouts, etc.).
 
-**Tasks:**
+| Step | Status | Detail |
+|---|---|---|
+| 2.1 | ✓ | Confirm existing `CronSettings` + `CronSettingsResponse` models match API response (enabled, catch_up_on_startup, max_run_history) |
+| 2.2 | ✓ | Create `CronSettingsView` — Form with Toggle(Enabled), Toggle(Catch up on startup), Stepper(Max run history), Save Changes button |
+| 2.3 | ✓ | Add gear toolbar button + sheet in `CronJobListView` (accessibilityIdentifier "cron_settings_button") |
+| 2.4 | ✓ | Write `testRadxaCronSettings` + `testDockerCronSettings` — open sheet, assert "Enabled" or "Max run history", close |
+| 2.5 | ✓ | All existing cron tests pass (no regression from toolbar button) |
+| 2.6 | ✓ | `swiftformat --lint .` clean |
+| 2.7 | ✓ | `swiftlint --strict` — no new violations |
+| 2.8 | ✓ | Commit + push: `phase 2: add Cron Settings view` |
 
-1. **Read existing models.** `CronSettings` and `CronSettingsResponse` should already
-   exist in the models directory — confirm their structure and add fields if incomplete.
+### Files changed
 
-2. **Write UI test** (`testRadxaCronSettings`, `testDockerCronSettings`)
-   - Navigate via `nav_cron_settings` (new nav link — or add as a secondary row in cron view)
-   - Assert back button + section headers or labeled content
-
-3. **Create `CronSettingsView`** in `Sources/ZeroControl/Views/Servers/`
-   - Read current settings from API
-   - Display: max concurrent jobs, default timeout, retention period, etc.
-   - Toggle/stepper/text fields for editable values
-   - "Save" button → PATCH
-
-4. **Add nav link.** Add to CronJobListView as a toolbar button or section link.
-
-5. **Quality gate:** `testRadxaCronSettings` + `testDockerCronSettings` pass
-6. **Commit + push:** `phase 2: add Cron Settings view`
+- `Sources/ZeroControl/Views/Servers/CronSettingsView.swift` — new file
+- `Sources/ZeroControl/Views/Servers/CronJobListView.swift` — added settings toolbar button + sheet
+- `UITests/ZeroControlUITests.swift` — added cron settings tests
 
 ---
 
@@ -337,7 +334,7 @@ Each of these becomes a future phase when the daemon ships support for the endpo
 
 ```
 [x] Phase 1: Tool Catalog Browser
-[ ] Phase 2: Cron Settings View
+[x] Phase 2: Cron Settings View
 [ ] Phase 3: Session Search & Active Session Panel
 [ ] Phase 4: Config Tree Explorer
 [ ] Phase 5: Memory Search & Category Filter
