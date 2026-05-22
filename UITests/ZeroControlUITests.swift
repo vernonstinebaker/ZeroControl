@@ -924,6 +924,11 @@ final class ZeroControlUITests: XCTestCase {
         return result
     }
 
+    /// Finds a text field by its placeholder value (macOS 26.5 renders SwiftUI TextField placeholder as `placeholderValue`, not `label`).
+    private func textFieldWithPlaceholder(_ placeholder: String) -> XCUIElement {
+        app.textFields.matching(NSPredicate(format: "placeholderValue == %@", placeholder)).firstMatch
+    }
+
     // MARK: - Cron Job Create E2E
 
     func testDockerCronJobCreateE2E() throws {
@@ -947,13 +952,13 @@ final class ZeroControlUITests: XCTestCase {
         XCTAssert(sheetAddBtn.waitForExistence(timeout: 5), "Add Cron Job sheet must appear")
 
         // Fill name
-        let nameField = app.textFields["Name (optional)"].firstMatch
-        XCTAssert(nameField.waitForExistence(timeout: 3))
+        let nameField = textFieldWithPlaceholder("Name (optional)")
+        XCTAssert(nameField.waitForExistence(timeout: 5))
         nameField.click()
         nameField.typeText(testName)
 
         // Switch type to Shell Command
-        let typePicker = app.popUpButtons["Type"].firstMatch
+        let typePicker = app.popUpButtons.matching(NSPredicate(format: "label == 'Type' OR value == 'Type'")).firstMatch
         if typePicker.waitForExistence(timeout: 3) {
             typePicker.click()
             let shellItem = app.menuItems["Shell Command"].firstMatch
@@ -963,7 +968,7 @@ final class ZeroControlUITests: XCTestCase {
         }
 
         // Fill shell command
-        let cmdField = app.textFields["Shell command"].firstMatch
+        let cmdField = textFieldWithPlaceholder("Shell command")
         if cmdField.waitForExistence(timeout: 3) {
             cmdField.click()
             cmdField.typeText(testCommand)
@@ -1023,13 +1028,13 @@ final class ZeroControlUITests: XCTestCase {
         XCTAssert(saveBtn.waitForExistence(timeout: 5), "Add Memory sheet must appear")
 
         // Fill key
-        let keyField = app.textFields["Unique key"].firstMatch
-        XCTAssert(keyField.waitForExistence(timeout: 3))
+        let keyField = textFieldWithPlaceholder("Unique key")
+        XCTAssert(keyField.waitForExistence(timeout: 5))
         keyField.click()
         keyField.typeText(testKey)
 
         // Fill category
-        let catField = app.textFields["e.g. fact, preference"].firstMatch
+        let catField = textFieldWithPlaceholder("e.g. fact, preference")
         XCTAssert(catField.waitForExistence(timeout: 3))
         catField.click()
         catField.typeText(testCategory)
