@@ -5,16 +5,44 @@ struct SessionListView: View {
     let authToken: String
     @State private var sessions: [SessionInfo] = []
     @State private var isLoading = false
+    @State private var searchQuery = ""
+
+    private var filteredSessions: [SessionInfo] {
+        if searchQuery.isEmpty { return sessions }
+        let q = searchQuery.lowercased()
+        return sessions.filter { session in
+            (session.name?.lowercased().contains(q) ?? false) ||
+                session.sessionId.lowercased().contains(q) ||
+                (session.agentAlias?.lowercased().contains(q) ?? false) ||
+                (session.channelId?.lowercased().contains(q) ?? false)
+        }
+    }
 
     var body: some View {
         List {
             if isLoading {
-                Section { HStack { Spacer(); ProgressView(); Spacer() } }
+                Section { HStack { Spacer()
+                    ProgressView()
+                    Spacer()
+                } }
             }
-            ForEach(sessions) { session in
-                NavigationLink(destination: SessionTranscriptView(session: session, server: server, authToken: authToken)) {
+            ForEach(filteredSessions) { session in
+                NavigationLink(destination: SessionTranscriptView(
+                    session: session,
+                    server: server,
+                    authToken: authToken
+                )) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(session.name ?? session.sessionId).font(.headline).lineLimit(1)
+                        HStack(spacing: 8) {
+                            Text(session.name ?? session.sessionId)
+                                .font(.headline).lineLimit(1)
+                            if let activity = session.lastActivity, isRecent(activity) {
+                                HStack(spacing: 3) {
+                                    Circle().fill(.green).frame(width: 6, height: 6)
+                                    Text("Active").font(.caption2).foregroundStyle(.green)
+                                }
+                            }
+                        }
                         HStack(spacing: 8) {
                             if let agent = session.agentAlias {
                                 Text(agent).font(.caption2).foregroundStyle(.secondary)
@@ -37,20 +65,23 @@ struct SessionListView: View {
                     Button {
                         Task { await abort(session) }
                     } label: { Label("Abort", systemImage: "stop") }
-                    .tint(.orange)
+                        .tint(.orange)
                 }
             }
         }
         .overlay {
-            if !isLoading && sessions.isEmpty {
+            if !isLoading, filteredSessions.isEmpty {
                 ContentUnavailableView(
-                    "No Sessions",
-                    systemImage: "rectangle.3.group",
-                    description: Text("No active or stored sessions found")
+                    searchQuery.isEmpty ? "No Sessions" : "No Results",
+                    systemImage: searchQuery.isEmpty ? "rectangle.3.group" : "magnifyingglass",
+                    description: Text(searchQuery.isEmpty
+                        ? "No active or stored sessions found"
+                        : "No sessions match \"\(searchQuery)\"")
                 )
             }
         }
         .navigationTitle("Sessions")
+        .searchable(text: $searchQuery, placement: .automatic, prompt: "Search sessions…")
         .refreshable { await load() }
         .task { await load() }
     }
@@ -59,7 +90,7 @@ struct SessionListView: View {
         isLoading = true
         do {
             let client = ManagementClient(baseURL: server.url, token: authToken)
-            sessions = try await client.listSessions()
+            sessions = try await client.listSessions(query: searchQuery.isEmpty ? nil : searchQuery)
         } catch { /* ignore */ }
         isLoading = false
     }
@@ -73,6 +104,11 @@ struct SessionListView: View {
     private func abort(_ session: SessionInfo) async {
         let client = ManagementClient(baseURL: server.url, token: authToken)
         try? await client.abortSession(id: session.sessionKey ?? session.sessionId)
+    }
+
+    private func isRecent(_ isoString: String) -> Bool {
+        guard let date = ISO8601DateFormatter().date(from: isoString) else { return false }
+        return date.timeIntervalSinceNow > -1800
     }
 }
 
@@ -88,10 +124,17 @@ struct SessionTranscriptView: View {
     var body: some View {
         List {
             if isLoading {
-                Section { HStack { Spacer(); ProgressView(); Spacer() } }
+                Section { HStack { Spacer()
+                    ProgressView()
+                    Spacer()
+                } }
             } else if messages.isEmpty {
                 Section {
-                    ContentUnavailableView("No Messages", systemImage: "bubble.left", description: Text("This session has no messages"))
+                    ContentUnavailableView(
+                        "No Messages",
+                        systemImage: "bubble.left",
+                        description: Text("This session has no messages")
+                    )
                 }
             }
             ForEach(messages) { msg in
@@ -113,15 +156,19 @@ struct SessionTranscriptView: View {
             }
         }
         .overlay {
-            if !isLoading && messages.isEmpty {
-                ContentUnavailableView("No Messages", systemImage: "bubble.left", description: Text("This session has no messages"))
+            if !isLoading, messages.isEmpty {
+                ContentUnavailableView(
+                    "No Messages",
+                    systemImage: "bubble.left",
+                    description: Text("This session has no messages")
+                )
             }
         }
         .navigationTitle(session.name ?? "Transcript")
         .task {
             isLoading = true
             let client = ManagementClient(baseURL: server.url, token: authToken)
-            messages = (try? await client.getSessionMessages(id: session.sessionKey ?? session.sessionId)) ?? []
+            messages = await (try? client.getSessionMessages(id: session.sessionKey ?? session.sessionId)) ?? []
             isLoading = false
         }
     }

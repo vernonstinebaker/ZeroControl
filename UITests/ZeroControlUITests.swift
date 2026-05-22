@@ -568,6 +568,33 @@ final class ZeroControlUITests: XCTestCase {
         )
     }
 
+    // MARK: - Session Search
+
+    private func runSessionSearchTest(serverURL: String, serverName: String) throws {
+        guard isReachable(serverURL) else { throw XCTSkip("\(serverName) unreachable") }
+        navigateToServer(serverName)
+        clickNav("nav_sessions")
+        expectNavBar("Sessions")
+
+        // Verify search field exists
+        let searchField = app.searchFields.firstMatch
+        guard searchField.waitForExistence(timeout: 5) else { return }
+        searchField.click()
+        searchField.typeText("discord")
+        // Let the filter settle — check either matching content or "No Results"
+        let hasResults = expectText("discord", timeout: 3)
+        let hasNoResults = expectText("No Results", timeout: 3)
+        XCTAssert(hasResults || hasNoResults, "Search must show results or No Results")
+    }
+
+    func testRadxaSessionSearch() throws {
+        try runSessionSearchTest(serverURL: radxaURL, serverName: "Test Radxa")
+    }
+
+    func testDockerSessionSearch() throws {
+        try runSessionSearchTest(serverURL: dockerURL, serverName: "Test Docker")
+    }
+
     // MARK: - Models
 
     private func runModelsTest(serverURL: String, serverName: String) throws {

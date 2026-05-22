@@ -321,8 +321,12 @@ final class ManagementClient: Sendable {
 
     // MARK: - Sessions
 
-    func listSessions() async throws -> [SessionInfo] {
-        let resp: SessionListResponse = try await get("/api/sessions")
+    func listSessions(query: String? = nil) async throws -> [SessionInfo] {
+        var path = "/api/sessions"
+        if let query, let encoded = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
+            path += "?query=\(encoded)"
+        }
+        let resp: SessionListResponse = try await get(path)
         return resp.sessions
     }
 
