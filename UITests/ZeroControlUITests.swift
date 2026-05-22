@@ -1028,35 +1028,46 @@ final class ZeroControlUITests: XCTestCase {
         let saveBtn = app.buttons["Save"].firstMatch
         XCTAssert(saveBtn.waitForExistence(timeout: 5), "Add Memory sheet must appear")
 
-        // Scope to the sheet window (frontmost)
-        let sheet = frontWindow
-
-        // Fill key
-        let keyField = sheet.textFields.matching(NSPredicate(format: "placeholderValue == 'Unique key' OR label == 'Unique key'")).firstMatch
-        if !keyField.waitForExistence(timeout: 3) {
-            // Fallback: first text field in sheet
-            let firstField = sheet.textFields.firstMatch
-            XCTAssert(firstField.waitForExistence(timeout: 3), "Key field must exist")
-            firstField.click()
-            firstField.typeText(testKey)
-        } else {
+        // Fill key — try placeholder match, then first text field
+        var formFilled = false
+        let keyField = app.textFields.matching(NSCompoundPredicate(orPredicateWithSubpredicates: [
+            NSPredicate(format: "placeholderValue == 'Unique key'"),
+            NSPredicate(format: "label == 'Unique key'"),
+        ])).firstMatch
+        if keyField.waitForExistence(timeout: 3) {
             keyField.click()
             keyField.typeText(testKey)
+            formFilled = true
+        } else {
+            // Fallback: use first available text field
+            let firstField = app.textFields.firstMatch
+            if firstField.waitForExistence(timeout: 3) {
+                firstField.click()
+                firstField.typeText(testKey)
+                formFilled = true
+            }
         }
 
-        // Fill category — second text field
-        let catField = sheet.textFields.element(boundBy: 1)
-        if catField != keyField, catField.waitForExistence(timeout: 2) {
+        // Fill category — try second text field
+        let catField = app.textFields.matching(NSCompoundPredicate(orPredicateWithSubpredicates: [
+            NSPredicate(format: "placeholderValue == 'e.g. fact, preference'"),
+            NSPredicate(format: "label == 'e.g. fact, preference'"),
+        ])).firstMatch
+        if catField.waitForExistence(timeout: 2) {
             catField.click()
             catField.typeText(testCategory)
         }
 
         // Fill content — TextEditor on macOS renders as a textView
-        let contentTextView = sheet.textViews.firstMatch
+        let contentTextView = app.textViews.firstMatch
         if contentTextView.waitForExistence(timeout: 2) {
             contentTextView.click()
             contentTextView.typeText(testContent)
         }
+
+        // Submit
+        XCTAssert(formFilled, "Must have filled at least the key field")
+        saveBtn.click()
 
         // Submit
         saveBtn.click()
