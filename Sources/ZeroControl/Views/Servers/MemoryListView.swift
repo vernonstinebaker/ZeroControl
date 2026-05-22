@@ -23,6 +23,18 @@ struct MemoryListView: View {
                     Spacer()
                 } }
             }
+            if !categories.isEmpty {
+                Section {
+                    Picker("Category", selection: $selectedCategory) {
+                        Text("All").tag(nil as String?)
+                        ForEach(categories.sorted(), id: \.self) { cat in
+                            Text(cat).tag(cat as String?)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .onChange(of: selectedCategory) { _, _ in Task { await load() } }
+                }
+            }
             ForEach(entries) { entry in
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
@@ -63,25 +75,6 @@ struct MemoryListView: View {
         .searchable(text: $searchText, placement: .automatic, prompt: "Search memories")
         .onSubmit(of: .search) { Task { await load() } }
         .toolbar {
-            ToolbarItem(placement: .automatic) {
-                Menu {
-                    ForEach(availableCategories, id: \.self) { cat in
-                        Button {
-                            selectedCategory = cat == "All" ? nil : cat
-                            Task { await load() }
-                        } label: {
-                            if (cat == "All" && selectedCategory == nil) || cat == selectedCategory {
-                                Label(cat, systemImage: "checkmark")
-                            } else {
-                                Text(cat)
-                            }
-                        }
-                    }
-                } label: {
-                    Label(selectedCategory ?? "Category", systemImage: "line.3.horizontal.decrease.circle")
-                }
-                .accessibilityIdentifier("memory_category_filter")
-            }
             ToolbarItem(placement: .automatic) {
                 Button { showAddSheet = true } label: { Image(systemName: "plus") }
                     .accessibilityIdentifier("add_memory_button")
