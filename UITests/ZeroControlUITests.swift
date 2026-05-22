@@ -889,6 +889,16 @@ final class ZeroControlUITests: XCTestCase {
 
     // MARK: - E2E Helpers
 
+    /// Wrapper for mutable state captured by Sendable closures.
+    private final class Box: @unchecked Sendable {
+        var value: String
+        var flag: Bool
+        init(_ value: String = "", flag: Bool = false) {
+            self.value = value
+            self.flag = flag
+        }
+    }
+
     /// Synchronous HTTP DELETE. Returns true on 2xx.
     private func apiDelete(url: String, path: String) -> Bool {
         guard let url = URL(string: "\(url)\(path)") else { return false }
@@ -963,14 +973,13 @@ final class ZeroControlUITests: XCTestCase {
             XCTFail("Failed to build API request")
             return
         }
+        let sem = DispatchSemaphore(value: 0)
+        let idBox = Box()
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = jsonData
         req.timeoutInterval = 10
-        let sem = DispatchSemaphore(value: 0)
-        var jobID = ""
-        var apiSuccess = false
         URLSession.shared.dataTask(with: req) { data, resp, _ in
             if
                 let http = resp as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode),
@@ -978,64 +987,35 @@ final class ZeroControlUITests: XCTestCase {
                 let job = json["job"] as? [String: Any],
                 let id = job["id"] as? String
             {
-                jobID = id
-                apiSuccess = true
+                idBox.value = id
+                idBox.flag = true
             }
             sem.signal()
         }.resume()
         _ = sem.wait(timeout: .now() + 10)
-        XCTAssertTrue(apiSuccess, "POST /api/cron must create a job on the daemon")
+        XCTAssertTrue(idBox.flag, "POST /api/cron must create a job on the daemon")
+        let jobID = idBox.value
         XCTAssertFalse(jobID.isEmpty, "Created cron job must have an id")
 
         // 3. UI: Verify the job appears in the list
         let jobRow = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", testName)).firstMatch
-        let jobInList = jobRow.waitForExistence(timeout: 10)
+        _ = jobRow.waitForExistence(timeout: 10)
 
-        // 4. API: Verify the job is persisted regardless of UI refresh state
-        let jobsFetchURL = try XCTUnwrap(URL(string: "\(dockerURL)/api/cron"))
-        let sem2 = DispatchSemaphore(value: 0)
-        var jobsData: [[String: Any]]?
-        URLSession.shared.dataTask(with: jobsFetchURL) { data, _, _ in
-            if
-                let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                let jobs = json["jobs"] as? [[String: Any]]
-            {
-                jobsData = jobs
-            }
-            sem2.signal()
-        }.resume()
-        _ = sem2.wait(timeout: .now() + 10)
-        let persisted = jobsData?.contains(where: { ($0["id"] as? String) == jobID }) ?? false
+        // 4. API: Verify the job is persisted
+        let jobs = apiGetArray(url: dockerURL, path: "/api/cron", key: "jobs")
+        let persisted = jobs?.contains(where: { ($0["id"] as? String) == jobID }) ?? false
         XCTAssert(persisted, "Cron job must be persisted on the daemon (GET /api/cron)")
 
         // 5. Clean up via API
-        var deleteOK = false
-        guard let delURL = URL(string: "\(dockerURL)/api/cron/\(jobID)") else { return }
-        var delReq = URLRequest(url: delURL)
-        delReq.httpMethod = "DELETE"
-        delReq.timeoutInterval = 10
-        let sem3 = DispatchSemaphore(value: 0)
-        URLSession.shared.dataTask(with: delReq) { _, resp, _ in
-            if let http = resp as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) { deleteOK = true }
-            sem3.signal()
-        }.resume()
-        _ = sem3.wait(timeout: .now() + 10)
-        XCTAssertTrue(deleteOK, "Cleanup: DELETE /api/cron/\(jobID) must succeed")
-
-        // Verify deletion
-        let sem4 = DispatchSemaphore(value: 0)
-        var stillExists = true
-        URLSession.shared.dataTask(with: jobsFetchURL) { data, _, _ in
-            if
-                let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                let jobs = json["jobs"] as? [[String: Any]]
-            {
-                stillExists = jobs.contains(where: { ($0["id"] as? String) == jobID })
-            }
-            sem4.signal()
-        }.resume()
-        _ = sem4.wait(timeout: .now() + 10)
-        XCTAssertFalse(stillExists, "Cron job must be deleted after cleanup")
+        XCTAssertTrue(
+            apiDelete(url: dockerURL, path: "/api/cron/\(jobID)"),
+            "Cleanup: DELETE /api/cron/\(jobID) must succeed"
+        )
+        let jobsAfter = apiGetArray(url: dockerURL, path: "/api/cron", key: "jobs")
+        XCTAssertFalse(
+            jobsAfter?.contains(where: { ($0["id"] as? String) == jobID }) ?? true,
+            "Cron job must be deleted after cleanup"
+        )
     }
 
     // MARK: - Memory Create E2E
@@ -1082,65 +1062,35 @@ final class ZeroControlUITests: XCTestCase {
         req.httpBody = jsonData
         req.timeoutInterval = 10
         let sem = DispatchSemaphore(value: 0)
-        var apiSuccess = false
+        let successBox = Box()
         URLSession.shared.dataTask(with: req) { _, resp, _ in
-            if let http = resp as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) { apiSuccess = true }
+            if let http = resp as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) { successBox.flag = true }
             sem.signal()
         }.resume()
         _ = sem.wait(timeout: .now() + 10)
-        XCTAssertTrue(apiSuccess, "POST /api/memory must create an entry on the daemon")
+        XCTAssertTrue(successBox.flag, "POST /api/memory must create an entry on the daemon")
 
         // 3. UI: Verify the entry appears in the list
         let entryLabel = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", testKey)).firstMatch
-        let entryInList = entryLabel.waitForExistence(timeout: 10)
+        _ = entryLabel.waitForExistence(timeout: 10)
 
         // 4. API: Verify entry content
-        let fetchURL = try XCTUnwrap(URL(string: "\(dockerURL)/api/memory"))
-        let sem2 = DispatchSemaphore(value: 0)
-        var entriesData: [[String: Any]]?
-        URLSession.shared.dataTask(with: fetchURL) { data, _, _ in
-            if
-                let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                let entries = json["entries"] as? [[String: Any]]
-            {
-                entriesData = entries
-            }
-            sem2.signal()
-        }.resume()
-        _ = sem2.wait(timeout: .now() + 10)
-        let match = entriesData?.first(where: { ($0["key"] as? String) == testKey })
+        let entries = apiGetArray(url: dockerURL, path: "/api/memory", key: "entries")
+        let match = entries?.first(where: { ($0["key"] as? String) == testKey })
         XCTAssertNotNil(match, "Memory entry must be findable via GET /api/memory")
         let storedContent = match?["content"] as? String ?? ""
         XCTAssertEqual(storedContent, testContent, "Stored content must match what was sent")
 
         // 5. Clean up via API
         let encodedKey = testKey.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? testKey
-        var deleteOK = false
-        guard let delURL = URL(string: "\(dockerURL)/api/memory/\(encodedKey)") else { return }
-        var delReq = URLRequest(url: delURL)
-        delReq.httpMethod = "DELETE"
-        delReq.timeoutInterval = 10
-        let sem3 = DispatchSemaphore(value: 0)
-        URLSession.shared.dataTask(with: delReq) { _, resp, _ in
-            if let http = resp as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) { deleteOK = true }
-            sem3.signal()
-        }.resume()
-        _ = sem3.wait(timeout: .now() + 10)
-        XCTAssertTrue(deleteOK, "Cleanup: DELETE /api/memory/\(encodedKey) must succeed")
-
-        // Verify deletion
-        let sem4 = DispatchSemaphore(value: 0)
-        var stillExists = true
-        URLSession.shared.dataTask(with: fetchURL) { data, _, _ in
-            if
-                let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                let entries = json["entries"] as? [[String: Any]]
-            {
-                stillExists = entries.contains(where: { ($0["key"] as? String) == testKey })
-            }
-            sem4.signal()
-        }.resume()
-        _ = sem4.wait(timeout: .now() + 10)
-        XCTAssertFalse(stillExists, "Memory entry must be deleted after cleanup")
+        XCTAssertTrue(
+            apiDelete(url: dockerURL, path: "/api/memory/\(encodedKey)"),
+            "Cleanup: DELETE /api/memory/\(encodedKey) must succeed"
+        )
+        let entriesAfter = apiGetArray(url: dockerURL, path: "/api/memory", key: "entries")
+        XCTAssertFalse(
+            entriesAfter?.contains(where: { ($0["key"] as? String) == testKey }) ?? true,
+            "Memory entry must be deleted after cleanup"
+        )
     }
 }
