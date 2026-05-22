@@ -241,7 +241,8 @@ final class ZeroControlUITests: XCTestCase {
             ("nav_personality", "Personality"),
             ("nav_devices", "Devices"),
             ("nav_logs", "Logs"),
-            ("nav_tools", "Tool Catalog")
+            ("nav_tools", "Tool Catalog"),
+            ("nav_config_explorer", "Config Explorer")
         ]
 
         for link in links {
@@ -273,7 +274,8 @@ final class ZeroControlUITests: XCTestCase {
             ("nav_personality", "Personality"),
             ("nav_devices", "Devices"),
             ("nav_logs", "Logs"),
-            ("nav_tools", "Tool Catalog")
+            ("nav_tools", "Tool Catalog"),
+            ("nav_config_explorer", "Config Explorer")
         ]
 
         for dest in destinations {
@@ -826,5 +828,28 @@ final class ZeroControlUITests: XCTestCase {
 
     func testDockerToolCatalog() throws {
         try runToolCatalogTest(serverURL: dockerURL, serverName: "Test Docker")
+    }
+
+    // MARK: - Config Explorer
+
+    private func runConfigExplorerTest(serverURL: String, serverName: String) throws {
+        guard isReachable(serverURL) else { throw XCTSkip("\(serverName) unreachable") }
+        navigateToServer(serverName)
+        clickNav("nav_config_explorer")
+        expectNavBar("Config Explorer")
+
+        let hasTopKey = expectText("agents", timeout: 8) || expectText("channels", timeout: 3) || expectText(
+            "cost",
+            timeout: 3
+        )
+        XCTAssert(hasTopKey, "Config Explorer must show top-level keys like 'agents', 'channels', or 'cost'")
+    }
+
+    func testRadxaConfigExplorer() throws {
+        try runConfigExplorerTest(serverURL: radxaURL, serverName: "Test Radxa")
+    }
+
+    func testDockerConfigExplorer() throws {
+        try runConfigExplorerTest(serverURL: dockerURL, serverName: "Test Docker")
     }
 }

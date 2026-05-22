@@ -193,6 +193,16 @@ final class ManagementClient: Sendable {
         try await deleteData("/api/skills/bundles/\(b)/skills/\(n)?purge=\(purge)")
     }
 
+    // MARK: - Config (full tree)
+
+    func fetchFullConfig() async throws -> [String: Any] {
+        let data = try await getData("/api/config")
+        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw ManagementError.invalidResponse
+        }
+        return json
+    }
+
     // MARK: - Tool Catalog
 
     func fetchToolCatalog() async throws -> [ToolDefinition] {

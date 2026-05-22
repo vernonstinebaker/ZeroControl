@@ -1021,6 +1021,10 @@ struct ServerDetailView: View {
                         settingsRow("Logs", icon: "text.alignleft", color: .gray)
                     }
                     .accessibilityIdentifier("nav_logs")
+                    NavigationLink(destination: ConfigExplorerView(server: server, authToken: token)) {
+                        settingsRow("Config Explorer", icon: "list.bullet.rectangle", color: .gray)
+                    }
+                    .accessibilityIdentifier("nav_config_explorer")
                 }
             }
 
