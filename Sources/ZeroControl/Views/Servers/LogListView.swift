@@ -42,7 +42,7 @@ struct LogListView: View {
                 ContentUnavailableView(
                     "No Logs",
                     systemImage: "text.alignleft",
-                    description: Text("No log events found")
+                    description: Text("Daemon event log is empty (or filtered)")
                 )
             }
         }
@@ -55,9 +55,12 @@ struct LogListView: View {
         .sheet(isPresented: $showingFilter) {
             NavigationStack {
                 Form {
-                    TextField("Action", text: $filterAction)
-                    TextField("Category", text: $filterCategory)
+                    Section {
+                        TextField("Action", text: $filterAction)
+                        TextField("Category", text: $filterCategory)
+                    }
                 }
+                .formStyle(.grouped)
                 .navigationTitle("Filter Logs")
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {

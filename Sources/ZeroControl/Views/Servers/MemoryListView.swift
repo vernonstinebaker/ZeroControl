@@ -153,6 +153,7 @@ struct AddMemorySheet: View {
                         .autocorrectionDisabled()
                 }
             }
+            .formStyle(.grouped)
             .navigationTitle("Add Memory")
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)

@@ -114,6 +114,7 @@ struct PermissionApprovalSheet: View {
                 .padding(.horizontal, DesignTokens.Spacing.xl)
                 .padding(.bottom, DesignTokens.Spacing.xl)
             }
+            .padding(.horizontal, 16)
             .frame(minWidth: 300, minHeight: 350)
         }
     }

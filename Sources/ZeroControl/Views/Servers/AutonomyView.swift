@@ -270,7 +270,7 @@ private struct CommandEditorSheet: View {
         NavigationStack {
             TextEditor(text: $text)
                 .font(.body.monospaced())
-                .padding(.horizontal, 12)
+                .padding(16)
                 .navigationTitle("Allowed Commands")
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
