@@ -8,6 +8,8 @@ struct LogListView: View {
     @State private var filterAction: String = ""
     @State private var filterCategory: String = ""
     @State private var showingFilter = false
+    @State private var showInternal = false
+    @State private var errorMessage: String?
     private let formatter = ISO8601DateFormatter()
 
     var body: some View {
@@ -17,6 +19,13 @@ struct LogListView: View {
                     ProgressView()
                     Spacer()
                 } }
+            }
+            if let err = errorMessage {
+                Section {
+                    Label(err, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.red)
+                        .font(.caption)
+                }
             }
             ForEach(Array(events.enumerated()), id: \.offset) { _, event in
                 VStack(alignment: .leading, spacing: 4) {
@@ -38,7 +47,7 @@ struct LogListView: View {
             }
         }
         .overlay {
-            if !isLoading, events.isEmpty {
+            if !isLoading, events.isEmpty, errorMessage == nil {
                 ContentUnavailableView(
                     "No Logs",
                     systemImage: "text.alignleft",
@@ -55,16 +64,25 @@ struct LogListView: View {
         .sheet(isPresented: $showingFilter) {
             NavigationStack {
                 Form {
-                    Section {
+                    Section("Filters") {
                         TextField("Action", text: $filterAction)
+                            .autocorrectionDisabled()
                         TextField("Category", text: $filterCategory)
+                            .autocorrectionDisabled()
+                    }
+                    Section {
+                        Toggle("Show internal events", isOn: $showInternal)
+                    } footer: {
+                        Text("Internal events are usually low-level daemon noise. Enable this to see everything.")
+                            .font(.caption)
                     }
                 }
                 .formStyle(.grouped)
                 .navigationTitle("Filter Logs")
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Apply") { showingFilter = false
+                        Button("Apply") {
+                            showingFilter = false
                             Task { await load() }
                         }
                     }
@@ -73,19 +91,29 @@ struct LogListView: View {
                     }
                 }
             }
-            .frame(minWidth: 300)
+            #if os(macOS)
+            .frame(width: 380, height: 260)
+            #else
+            .presentationDetents([.medium, .large])
+            #endif
         }
     }
 
     private func load() async {
         isLoading = true
+        errorMessage = nil
         let client = ManagementClient(baseURL: server.url, token: authToken)
-        let resp = try? await client.fetchLogs(
-            action: filterAction.isEmpty ? nil : filterAction,
-            category: filterCategory.isEmpty ? nil : filterCategory,
-            hideInternal: true
-        )
-        events = resp?.events ?? []
+        do {
+            let resp = try await client.fetchLogs(
+                action: filterAction.isEmpty ? nil : filterAction,
+                category: filterCategory.isEmpty ? nil : filterCategory,
+                hideInternal: showInternal ? false : true
+            )
+            events = resp.events ?? []
+        } catch {
+            errorMessage = error.localizedDescription
+            events = []
+        }
         isLoading = false
     }
 
