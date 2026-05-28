@@ -1,5 +1,5 @@
-import XCTest
 import SwiftData
+import XCTest
 @testable import ZeroControlMac
 
 @MainActor
@@ -34,40 +34,40 @@ final class ConversationStoreTests: XCTestCase {
         XCTAssertEqual(store.conversations.count, 2)
     }
 
-    func testSelectConversation() {
+    func testSelectConversation() throws {
         store.startNew(title: "Chat 1")
-        let conv2 = store.conversations.first!
+        let conv2 = try XCTUnwrap(store.conversations.first)
         store.startNew(title: "Chat 2")
         store.selectConversation(conv2)
         XCTAssertEqual(store.activeConversation?.title, "Chat 1")
     }
 
-    func testSaveMessages() {
+    func testSaveMessages() throws {
         store.startNew(title: "Test")
         let msgs = [
             ChatMessage.userMessage("Hello"),
             ChatMessage(role: .assistant, content: "Hi there!")
         ]
-        let conv = store.activeConversation!
+        let conv = try XCTUnwrap(store.activeConversation)
         store.saveMessages(msgs, to: conv)
         XCTAssertNotNil(conv.lastPreview)
     }
 
-    func testSaveMessagesUpdatesTitleFromUserMessage() {
+    func testSaveMessagesUpdatesTitleFromUserMessage() throws {
         store.startNew()
         let msgs = [ChatMessage.userMessage("What is the meaning of life?")]
-        let conv = store.activeConversation!
+        let conv = try XCTUnwrap(store.activeConversation)
         store.saveMessages(msgs, to: conv)
         XCTAssertEqual(conv.title, "What is the meaning of life?")
     }
 
-    func testRestoreMessages() {
+    func testRestoreMessages() throws {
         store.startNew(title: "Test")
         let msgs = [
             ChatMessage.userMessage("Hello"),
             ChatMessage(role: .assistant, content: "Hi!")
         ]
-        let conv = store.activeConversation!
+        let conv = try XCTUnwrap(store.activeConversation)
         store.saveMessages(msgs, to: conv)
         let restored = store.restoreMessages(from: conv)
         XCTAssertEqual(restored.count, 2)
@@ -75,17 +75,17 @@ final class ConversationStoreTests: XCTestCase {
         XCTAssertEqual(restored.last?.content, "Hi!")
     }
 
-    func testDeleteConversation() {
+    func testDeleteConversation() throws {
         store.startNew(title: "Delete Me")
-        let conv = store.conversations.first!
+        let conv = try XCTUnwrap(store.conversations.first)
         store.deleteConversation(conv)
         XCTAssertTrue(store.conversations.isEmpty)
         XCTAssertNil(store.activeConversation)
     }
 
-    func testDeleteNonActiveConversation() {
+    func testDeleteNonActiveConversation() throws {
         store.startNew(title: "Delete")
-        let toDelete = store.activeConversation!
+        let toDelete = try XCTUnwrap(store.activeConversation)
         store.startNew(title: "Keep")
         store.deleteConversation(toDelete)
         XCTAssertEqual(store.conversations.count, 1)

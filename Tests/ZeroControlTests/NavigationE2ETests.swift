@@ -12,12 +12,12 @@ import XCTest
 /// `.gitea/workflows/uitests.yml` so both servers must be reachable from `vdsmacbookair`.
 @MainActor
 final class NavigationE2ETests: XCTestCase {
-
     // MARK: - Helpers
 
     private var radxaURL: String {
         ProcessInfo.processInfo.environment["ZEROCLAW_RADXA_URL"] ?? "http://radxa:8080"
     }
+
     private var dockerURL: String {
         ProcessInfo.processInfo.environment["ZEROCLAW_DOCKER_URL"] ?? "http://vdsmini:42617"
     }
@@ -29,7 +29,9 @@ final class NavigationE2ETests: XCTestCase {
     /// Returns `nil` when the server does not respond within ~3 s.
     private func reachableClient(url: String) async -> ManagementClient? {
         let c = client(url: url)
-        do { _ = try await c.fetchHealth(); return c } catch { return nil }
+        do { _ = try await c.fetchHealth()
+            return c
+        } catch { return nil }
     }
 
     // MARK: - /api/health
@@ -56,7 +58,10 @@ final class NavigationE2ETests: XCTestCase {
         XCTAssertNotNil(s.version)
         XCTAssertNotNil(s.model)
         XCTAssertNotNil(s.provider)
-        XCTAssertTrue(s.provider?.hasPrefix("siliconflow") ?? false, "provider should be siliconflow (got: \(s.provider ?? "nil")")
+        XCTAssertTrue(
+            s.provider?.hasPrefix("siliconflow") ?? false,
+            "provider should be siliconflow (got: \(s.provider ?? "nil")"
+        )
         XCTAssertTrue(s.version?.hasPrefix("0.8") ?? false)
     }
 
@@ -73,11 +78,15 @@ final class NavigationE2ETests: XCTestCase {
     private func assertConfigEndpoints(_ c: ManagementClient, label: String) async throws {
         let list = try await c.listConfig()
         XCTAssertFalse(list.entries.isEmpty, "\(label) config list must not be empty")
-        for e in list.entries { XCTAssertFalse(e.path.isEmpty) }
+        for e in list.entries {
+            XCTAssertFalse(e.path.isEmpty)
+        }
 
         let prop = try await c.getConfigProperty("agents.default.max-tool-iterations")
         XCTAssertNotNil(prop, "\(label) max-tool-iterations must be present")
-        if let v = prop?.stringValue { XCTAssertNotNil(Int(v), "\(label) max-tool-iterations must be an integer string") }
+        if
+            let v = prop?
+                .stringValue { XCTAssertNotNil(Int(v), "\(label) max-tool-iterations must be an integer string") }
     }
 
     func testRadxaConfigEndpoints() async throws {
@@ -134,13 +143,17 @@ final class NavigationE2ETests: XCTestCase {
     func testRadxaMemoryEndpoint() async throws {
         guard let c = await reachableClient(url: radxaURL) else { throw XCTSkip("Radxa unreachable") }
         let memories = try await c.listMemory()
-        for m in memories { XCTAssertFalse(m.key.isEmpty) }
+        for m in memories {
+            XCTAssertFalse(m.key.isEmpty)
+        }
     }
 
     func testDockerMemoryEndpoint() async throws {
         guard let c = await reachableClient(url: dockerURL) else { throw XCTSkip("Docker unreachable") }
         let memories = try await c.listMemory()
-        for m in memories { XCTAssertFalse(m.key.isEmpty) }
+        for m in memories {
+            XCTAssertFalse(m.key.isEmpty)
+        }
     }
 
     // MARK: - /api/sessions
@@ -148,13 +161,17 @@ final class NavigationE2ETests: XCTestCase {
     func testRadxaSessionsEndpoint() async throws {
         guard let c = await reachableClient(url: radxaURL) else { throw XCTSkip("Radxa unreachable") }
         let sessions = try await c.listSessions()
-        for s in sessions { XCTAssertFalse(s.id.isEmpty) }
+        for s in sessions {
+            XCTAssertFalse(s.id.isEmpty)
+        }
     }
 
     func testDockerSessionsEndpoint() async throws {
         guard let c = await reachableClient(url: dockerURL) else { throw XCTSkip("Docker unreachable") }
         let sessions = try await c.listSessions()
-        for s in sessions { XCTAssertFalse(s.id.isEmpty) }
+        for s in sessions {
+            XCTAssertFalse(s.id.isEmpty)
+        }
     }
 
     // MARK: - /api/providers (models)
@@ -163,13 +180,17 @@ final class NavigationE2ETests: XCTestCase {
         guard let c = await reachableClient(url: radxaURL) else { throw XCTSkip("Radxa unreachable") }
         let providers = try await c.listModelProviders()
         XCTAssertFalse(providers.isEmpty, "Radxa must have at least one provider configured")
-        for p in providers { XCTAssertFalse(p.id.isEmpty) }
+        for p in providers {
+            XCTAssertFalse(p.id.isEmpty)
+        }
     }
 
     func testDockerProvidersEndpoint() async throws {
         guard let c = await reachableClient(url: dockerURL) else { throw XCTSkip("Docker unreachable") }
         let providers = try await c.listModelProviders()
-        for p in providers { XCTAssertFalse(p.id.isEmpty) }
+        for p in providers {
+            XCTAssertFalse(p.id.isEmpty)
+        }
     }
 
     // MARK: - /api/skills
@@ -177,20 +198,24 @@ final class NavigationE2ETests: XCTestCase {
     func testRadxaSkillsEndpoint() async throws {
         guard let c = await reachableClient(url: radxaURL) else { throw XCTSkip("Radxa unreachable") }
         let skills = try await c.listSkillBundles()
-        for s in skills { XCTAssertFalse(s.id.isEmpty) }
+        for s in skills {
+            XCTAssertFalse(s.id.isEmpty)
+        }
     }
 
     func testDockerSkillsEndpoint() async throws {
         guard let c = await reachableClient(url: dockerURL) else { throw XCTSkip("Docker unreachable") }
         let skills = try await c.listSkillBundles()
-        for s in skills { XCTAssertFalse(s.id.isEmpty) }
+        for s in skills {
+            XCTAssertFalse(s.id.isEmpty)
+        }
     }
 
     // MARK: - /api/cost
 
     func testRadxaCostEndpoint() async throws {
         guard let c = await reachableClient(url: radxaURL) else { throw XCTSkip("Radxa unreachable") }
-        _ = try await c.fetchCost()  // must not throw
+        _ = try await c.fetchCost() // must not throw
     }
 
     func testDockerCostEndpoint() async throws {
@@ -203,13 +228,17 @@ final class NavigationE2ETests: XCTestCase {
     func testRadxaDoctorEndpoint() async throws {
         guard let c = await reachableClient(url: radxaURL) else { throw XCTSkip("Radxa unreachable") }
         let report = try await c.runDiagnostics()
-        for check in report.results ?? [] { XCTAssertFalse(check.message.isEmpty) }
+        for check in report.results ?? [] {
+            XCTAssertFalse(check.message.isEmpty)
+        }
     }
 
     func testDockerDoctorEndpoint() async throws {
         guard let c = await reachableClient(url: dockerURL) else { throw XCTSkip("Docker unreachable") }
         let report = try await c.runDiagnostics()
-        for check in report.results ?? [] { XCTAssertFalse(check.message.isEmpty) }
+        for check in report.results ?? [] {
+            XCTAssertFalse(check.message.isEmpty)
+        }
     }
 
     // MARK: - /api/personality
@@ -217,13 +246,17 @@ final class NavigationE2ETests: XCTestCase {
     func testRadxaPersonalityEndpoint() async throws {
         guard let c = await reachableClient(url: radxaURL) else { throw XCTSkip("Radxa unreachable") }
         let index = try await c.listPersonalityFiles(agent: "default")
-        for p in index.files { XCTAssertFalse(p.filename.isEmpty) }
+        for p in index.files {
+            XCTAssertFalse(p.filename.isEmpty)
+        }
     }
 
     func testDockerPersonalityEndpoint() async throws {
         guard let c = await reachableClient(url: dockerURL) else { throw XCTSkip("Docker unreachable") }
         let index = try await c.listPersonalityFiles(agent: "default")
-        for p in index.files { XCTAssertFalse(p.filename.isEmpty) }
+        for p in index.files {
+            XCTAssertFalse(p.filename.isEmpty)
+        }
     }
 
     // MARK: - /api/devices
@@ -231,13 +264,17 @@ final class NavigationE2ETests: XCTestCase {
     func testRadxaDevicesEndpoint() async throws {
         guard let c = await reachableClient(url: radxaURL) else { throw XCTSkip("Radxa unreachable") }
         let devices = try await c.listDevices()
-        for d in devices { XCTAssertFalse(d.id.isEmpty) }
+        for d in devices {
+            XCTAssertFalse(d.id.isEmpty)
+        }
     }
 
     func testDockerDevicesEndpoint() async throws {
         guard let c = await reachableClient(url: dockerURL) else { throw XCTSkip("Docker unreachable") }
         let devices = try await c.listDevices()
-        for d in devices { XCTAssertFalse(d.id.isEmpty) }
+        for d in devices {
+            XCTAssertFalse(d.id.isEmpty)
+        }
     }
 
     // MARK: - /api/logs

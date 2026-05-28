@@ -225,6 +225,7 @@ final class ManagementClientTests: XCTestCase {
         let pending = try await client.checkReloadStatus()
         XCTAssertTrue(pending)
     }
+
     // MARK: - Skills
 
     func testListSkillBundles() async throws {
@@ -320,7 +321,7 @@ final class ManagementClientTests: XCTestCase {
     func testEmptyResponse() async {
         MockURLProtocol.responseData = Data()
         MockURLProtocol.statusCode = 204
-        let jobs = (try? await client.listCronJobs()) ?? []
+        let jobs = await (try? client.listCronJobs()) ?? []
         XCTAssertTrue(jobs.isEmpty)
     }
 
@@ -387,7 +388,17 @@ final class ManagementClientTests: XCTestCase {
     func testUpdateSkill() async throws {
         MockURLProtocol.responseData = Data()
         MockURLProtocol.statusCode = 204
-        let body = SkillPutBody(frontmatter: SkillFrontmatter(name: "test", description: "desc", license: nil, author: nil, version: nil, category: nil), body: "# Updated")
+        let body = SkillPutBody(
+            frontmatter: SkillFrontmatter(
+                name: "test",
+                description: "desc",
+                license: nil,
+                author: nil,
+                version: nil,
+                category: nil
+            ),
+            body: "# Updated"
+        )
         do {
             try await client.updateSkill(bundle: "builtin", name: "test", body: body)
         } catch {
@@ -461,7 +472,6 @@ final class ManagementClientTests: XCTestCase {
         XCTAssertEqual(request.httpMethod, "POST")
         XCTAssertTrue(request.url?.path.contains("reload") == true)
     }
-
 }
 
 // MARK: - MockURLProtocol
@@ -502,8 +512,11 @@ final class MockURLProtocol: URLProtocol {
         var currentData: Data
         var currentStatusCode: Int
 
-        if let urlString = captured.url?.absoluteString,
-           let (handlerData, handlerStatus) = Self.requestHandlers.first(where: { urlString.contains($0.key) }).map({ $0.value }) {
+        if
+            let urlString = captured.url?.absoluteString,
+            let (handlerData, handlerStatus) = Self.requestHandlers.first(where: { urlString.contains($0.key) })
+                .map(\.value)
+        {
             currentData = handlerData
             currentStatusCode = handlerStatus
         } else if !Self.responseQueue.isEmpty {

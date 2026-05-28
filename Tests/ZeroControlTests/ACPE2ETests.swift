@@ -1,5 +1,5 @@
-import XCTest
 import SwiftData
+import XCTest
 @testable import ZeroControlMac
 
 @MainActor
@@ -109,7 +109,8 @@ final class ACPE2ETests: XCTestCase {
         let firstMessages = chatViewModel.messages
         let firstConversationID = chatViewModel.conversationStore.activeConversation?.id
         XCTAssertEqual(chatViewModel.messages.first?.content, firstPrompt)
-        XCTAssertFalse(chatViewModel.messages.last?.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+        XCTAssertFalse(chatViewModel.messages.last?.content.trimmingCharacters(in: .whitespacesAndNewlines)
+            .isEmpty ?? true)
 
         chatViewModel.selectServer(secondServer)
         try await waitUntil("second server session started") {
@@ -126,7 +127,8 @@ final class ACPE2ETests: XCTestCase {
         let secondMessages = chatViewModel.messages
         let secondConversationID = chatViewModel.conversationStore.activeConversation?.id
         XCTAssertEqual(chatViewModel.messages.first?.content, secondPrompt)
-        XCTAssertFalse(chatViewModel.messages.last?.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+        XCTAssertFalse(chatViewModel.messages.last?.content.trimmingCharacters(in: .whitespacesAndNewlines)
+            .isEmpty ?? true)
 
         chatViewModel.selectServer(firstServer)
         try await waitUntil("first server conversation restored") {
@@ -198,7 +200,7 @@ final class ACPE2ETests: XCTestCase {
             "http://radxa:8080",
             ProcessInfo.processInfo.environment["ZEROCLAW_DIRECT_TEST_URL"] ?? "",
             ProcessInfo.processInfo.environment["ZEROCLAW_DIRECT_TEST_URL_SECONDARY"] ?? "",
-            ProcessInfo.processInfo.environment["ZEROCLAW_TEST_URL"] ?? "",
+            ProcessInfo.processInfo.environment["ZEROCLAW_TEST_URL"] ?? ""
         ])
 
         for url in knownURLs where !url.isEmpty {

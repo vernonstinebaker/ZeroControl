@@ -11,7 +11,7 @@ struct ChatView: View {
 
     var body: some View {
         chatScrollView
-        .background(.windowBackground)
+            .background(.windowBackground)
     }
 
     private var chatScrollView: some View {
@@ -83,7 +83,9 @@ struct ChatView: View {
         ContentUnavailableView(
             "Start a Conversation",
             systemImage: "bubble.left.and.bubble.right",
-            description: Text(viewModel.hasSelectedChatServer ? "Type a message below to get started." : "Select a ZeroClaw instance from the title bar to begin.")
+            description: Text(viewModel
+                .hasSelectedChatServer ? "Type a message below to get started." :
+                "Select a ZeroClaw instance from the title bar to begin.")
         )
         .frame(maxWidth: .infinity, minHeight: 320)
     }
@@ -139,7 +141,8 @@ struct ChatView: View {
     private var composerStatusRow: some View {
         HStack(spacing: 10) {
             Label(
-                shortModelName(viewModel.selectedChatModelName).isEmpty ? "No model selected" : shortModelName(viewModel.selectedChatModelName),
+                shortModelName(viewModel.selectedChatModelName)
+                    .isEmpty ? "No model selected" : shortModelName(viewModel.selectedChatModelName),
                 systemImage: "cpu"
             )
             .foregroundStyle(viewModel.selectedChatModelName.isEmpty ? .secondary : .primary)
@@ -188,7 +191,8 @@ struct ChatView: View {
                         : ((isEmpty || !viewModel.canSendMessages) ? Color.secondary.opacity(0.15) : Color.accentColor),
                     in: Circle()
                 )
-                .foregroundStyle(viewModel.isStreaming ? .white : ((isEmpty || !viewModel.canSendMessages) ? .secondary : .white))
+                .foregroundStyle(viewModel
+                    .isStreaming ? .white : ((isEmpty || !viewModel.canSendMessages) ? .secondary : .white))
         }
         .disabled((isEmpty || !viewModel.canSendMessages) && !viewModel.isStreaming)
         .buttonStyle(.plain)
@@ -260,13 +264,16 @@ struct MessageBubble: View {
     let showsThinking: Bool
 
     var body: some View {
-        HStack(alignment: .top, spacing: DesignTokens.Spacing.sm) {
-            if message.role == .assistant {
+        // Safe layout: one width cap + alignment per bubble at the right level.
+        // Avoids nested .frame(maxWidth: .infinity) + Spacers + capped parents that
+        // easily create layout feedback loops / 100% CPU / crashOnException on macOS.
+        HStack(alignment: .top, spacing: 8) {
+            if message.role == .user {
+                Spacer(minLength: 60)
+            } else {
                 agentAvatar
             }
-            if message.role == .user {
-                Spacer(minLength: 40)
-            }
+
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
                 if !message.content.isEmpty || !message.isStreaming {
                     contentView
@@ -283,7 +290,7 @@ struct MessageBubble: View {
                     TypingIndicatorView()
                 }
             }
-            .frame(maxWidth: message.role == .user ? 420 : 620, alignment: .leading)
+            .frame(maxWidth: 420, alignment: message.role == .user ? .trailing : .leading)
 
             if message.role == .assistant {
                 Spacer()
@@ -300,19 +307,18 @@ struct MessageBubble: View {
     }
 
     private var contentView: some View {
-        MarkdownText(text: message.content)
+        let isUser = message.role == .user
+        return MarkdownText(text: message.content)
             .font(.body)
-            .padding(.horizontal, DesignTokens.Spacing.lg)
-            .padding(.vertical, DesignTokens.Spacing.sm)
+            .foregroundStyle(isUser ? .white : .primary)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
             .background(
-                message.role == .user
-                    ? Color.blue.opacity(0.15)
-                    : Color.secondary.opacity(0.1)
+                isUser ? Color.blue : Color.secondary.opacity(0.12)
             )
-            .clipShape(BubbleShape(isUser: message.role == .user))
-            .frame(maxWidth: .infinity, alignment: message.role == .user ? .trailing : .leading)
+            .clipShape(RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.bubble, style: .continuous))
             .overlay(alignment: .bottomTrailing) {
-                if message.role == .assistant, !message.content.isEmpty, !message.isStreaming {
+                if !isUser, !message.content.isEmpty, !message.isStreaming {
                     CopyButton(text: message.content)
                         .padding(DesignTokens.Spacing.xs)
                 }
@@ -354,7 +360,6 @@ struct ThinkingBubble: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .padding(8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
                     .background(.ultraThinMaterial, in: .rect(cornerRadius: 8))
                     .transition(.opacity)
             }
@@ -362,7 +367,6 @@ struct ThinkingBubble: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         .background(.regularMaterial.opacity(0.5), in: .rect(cornerRadius: 16))
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -410,43 +414,5 @@ struct ToolCallChip: View {
         case .error:
             Image(systemName: "xmark.circle.fill").font(.caption).foregroundStyle(.red)
         }
-    }
-}
-
-// MARK: - Bubble Shape
-
-struct BubbleShape: Shape {
-    let isUser: Bool
-
-    func path(in rect: CGRect) -> Path {
-        let radius: CGFloat = DesignTokens.CornerRadius.bubble
-        let tailWidth: CGFloat = 8
-        let tailHeight: CGFloat = 8
-
-        if isUser {
-            return Path { path in
-                let bubbleRect = CGRect(
-                    x: 0,
-                    y: 0,
-                    width: max(0, rect.width - tailWidth),
-                    height: rect.height - tailHeight
-                )
-                path.addRoundedRect(in: bubbleRect, cornerRadii: RectangleCornerRadii(
-                    topLeading: radius,
-                    bottomLeading: radius,
-                    bottomTrailing: radius,
-                    topTrailing: radius
-                ))
-
-                let tailBaseX = bubbleRect.maxX - radius + 2
-                let tailTopY = bubbleRect.maxY - tailHeight - 1
-                path.move(to: CGPoint(x: tailBaseX, y: tailTopY))
-                path.addLine(to: CGPoint(x: bubbleRect.maxX + tailWidth, y: bubbleRect.maxY - 2))
-                path.addLine(to: CGPoint(x: tailBaseX - 4, y: bubbleRect.maxY))
-                path.closeSubpath()
-            }
-        }
-
-        return Path(roundedRect: rect, cornerRadius: radius)
     }
 }

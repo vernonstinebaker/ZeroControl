@@ -16,7 +16,7 @@ final class AutonomyViewModelTests: XCTestCase {
         )
     }
 
-    func testLoadSetsDefaults() async throws {
+    func testLoadSetsDefaults() async {
         MockURLProtocol.responseData = """
         {"path":"risk_profiles.default.level","value":"supervised","warnings":[]}
         """.data(using: .utf8)!
@@ -44,7 +44,7 @@ final class AutonomyViewModelTests: XCTestCase {
         XCTAssertEqual(request.httpMethod, "PUT")
     }
 
-    func testSetAllowedCommands() async throws {
+    func testSetAllowedCommands() async {
         MockURLProtocol.responseData = """
         {"path":"risk_profiles.default.allowed_commands","value":["git","npm"],"warnings":[]}
         """.data(using: .utf8)!
@@ -81,7 +81,7 @@ final class AutonomyViewModelTests: XCTestCase {
         XCTAssertTrue(vm.isLoaded)
     }
 
-    func testSetSafetyToggle() async throws {
+    func testSetSafetyToggle() async {
         MockURLProtocol.responseData = """
         {"path":"risk_profiles.default.block_high_risk_commands","value":true,"warnings":[]}
         """.data(using: .utf8)!
@@ -92,7 +92,7 @@ final class AutonomyViewModelTests: XCTestCase {
         XCTAssertTrue(vm.config.blockHighRiskCommands)
     }
 
-    func testMaxActionsPerHour() async throws {
+    func testMaxActionsPerHour() async {
         MockURLProtocol.responseData = """
         {"path":"runtime_profiles.default.max_actions_per_hour","value":50,"warnings":[]}
         """.data(using: .utf8)!

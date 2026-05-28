@@ -9,10 +9,17 @@ struct ModelProviderListView: View {
     var body: some View {
         List {
             if isLoading {
-                Section { HStack { Spacer(); ProgressView(); Spacer() } }
+                Section { HStack { Spacer()
+                    ProgressView()
+                    Spacer()
+                } }
             }
             ForEach(providers) { provider in
-                NavigationLink(destination: ProviderModelsView(provider: provider, server: server, authToken: authToken)) {
+                NavigationLink(destination: ProviderModelsView(
+                    provider: provider,
+                    server: server,
+                    authToken: authToken
+                )) {
                     HStack {
                         Image(systemName: "server.rack").foregroundStyle(.secondary)
                         VStack(alignment: .leading, spacing: 2) {
@@ -30,7 +37,7 @@ struct ModelProviderListView: View {
             }
         }
         .overlay {
-            if !isLoading && providers.isEmpty {
+            if !isLoading, providers.isEmpty {
                 ContentUnavailableView(
                     "No Providers",
                     systemImage: "cpu",
@@ -63,15 +70,22 @@ struct ProviderModelsView: View {
     var body: some View {
         List {
             if isLoading {
-                Section { HStack { Spacer(); ProgressView(); Spacer() } }
+                Section { HStack { Spacer()
+                    ProgressView()
+                    Spacer()
+                } }
             }
             ForEach(models, id: \.self) { model in
                 Label(model, systemImage: "cpu").font(.caption.monospaced())
             }
         }
         .overlay {
-            if !isLoading && models.isEmpty {
-                ContentUnavailableView("No Models", systemImage: "cpu", description: Text("No models available for this provider"))
+            if !isLoading, models.isEmpty {
+                ContentUnavailableView(
+                    "No Models",
+                    systemImage: "cpu",
+                    description: Text("No models available for this provider")
+                )
             }
         }
         .navigationTitle(provider.displayName)

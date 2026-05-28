@@ -5,16 +5,17 @@ import Observation
 
 enum ConfigPath {
     // Agent-level paths (v0.8 hyphen-separated)
-    static let modelProvider        = "agents.default.model-provider"
-    static let maxToolIterations    = "agents.default.max-tool-iterations"
-    static let compactContext       = "agents.default.compact-context"
-    static let compactionThreshold  = "agents.default.agent.context-compression.source-max-chars"
-    static let messageTimeoutSecs   = "channels.message-timeout-secs"
+    static let modelProvider = "agents.default.model-provider"
+    static let maxToolIterations = "agents.default.max-tool-iterations"
+    static let compactContext = "agents.default.compact-context"
+    static let compactionThreshold = "agents.default.agent.context-compression.source-max-chars"
+    static let messageTimeoutSecs = "channels.message-timeout-secs"
 
-    // Provider-specific paths — require the provider alias (e.g. "anthropic.custom")
+    /// Provider-specific paths — require the provider alias (e.g. "anthropic.custom")
     static func temperature(for provider: String) -> String {
         "providers.models.\(provider).temperature"
     }
+
     static func model(for provider: String) -> String {
         "providers.models.\(provider).model"
     }
@@ -50,23 +51,23 @@ final class AgentConfigViewModel {
         defer { isLoading = false }
 
         do {
-            async let iterVal      = client.getConfigProperty(ConfigPath.maxToolIterations)
-            async let timeoutVal   = client.getConfigProperty(ConfigPath.messageTimeoutSecs)
-            async let compactVal   = client.getConfigProperty(ConfigPath.compactContext)
+            async let iterVal = client.getConfigProperty(ConfigPath.maxToolIterations)
+            async let timeoutVal = client.getConfigProperty(ConfigPath.messageTimeoutSecs)
+            async let compactVal = client.getConfigProperty(ConfigPath.compactContext)
             async let thresholdVal = client.getConfigPropertyOptional(ConfigPath.compactionThreshold)
-            async let reloadVal    = client.checkReloadStatus()
-            async let statusResp   = client.getApiStatus()
+            async let reloadVal = client.checkReloadStatus()
+            async let statusResp = client.getApiStatus()
 
             let status = try? await statusResp
 
             var c = AgentConfig()
             c.primaryModel = status?.model ?? ""
-            c.provider     = status?.provider ?? ""
-            c.temperature  = status?.temperature ?? 1.0
+            c.provider = status?.provider ?? ""
+            c.temperature = status?.temperature ?? 1.0
 
             if let t = try await iterVal?.intValue { c.maxToolIterations = t }
             if let t = try await timeoutVal?.intValue { c.messageTimeoutSecs = t }
-            c.compactContext      = try await compactVal?.boolValue ?? false
+            c.compactContext = try await compactVal?.boolValue ?? false
             c.compactionThreshold = try await thresholdVal?.intValue ?? 8000
 
             config = c

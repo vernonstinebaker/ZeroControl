@@ -1,5 +1,5 @@
-import XCTest
 import SwiftData
+import XCTest
 @testable import ZeroControlMac
 
 @MainActor
@@ -40,7 +40,7 @@ final class ChatViewModelTests: XCTestCase {
         mockClient.connectResult = .failure(ACPClientError.serverError("Connection refused"))
         await viewModel.connect()
         XCTAssertFalse(viewModel.isConnected)
-        if case .error(let msg) = viewModel.connectionStatus {
+        if case let .error(msg) = viewModel.connectionStatus {
             XCTAssertTrue(msg.contains("Connection refused"))
         } else {
             XCTFail("Expected error status")
@@ -51,7 +51,7 @@ final class ChatViewModelTests: XCTestCase {
         viewModel.serverURL = ""
         await viewModel.connect()
         XCTAssertFalse(viewModel.isConnected)
-        if case .error(let msg) = viewModel.connectionStatus {
+        if case let .error(msg) = viewModel.connectionStatus {
             XCTAssertEqual(msg, "Invalid server URL")
         } else {
             XCTFail("Expected error status")
@@ -74,7 +74,7 @@ final class ChatViewModelTests: XCTestCase {
     func testPairFailure() async {
         mockClient.pairResult = .failure(ACPClientError.serverError("Invalid code"))
         await viewModel.pairAndConnect(code: "bad")
-        if case .error(let msg) = viewModel.connectionStatus {
+        if case let .error(msg) = viewModel.connectionStatus {
             XCTAssertTrue(msg.contains("Invalid code"))
         } else {
             XCTFail("Expected error status")
@@ -110,13 +110,13 @@ final class ChatViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.errorMessage, "No active session")
     }
 
-    func testSendAddsMessages() async {
+    func testSendAddsMessages() async throws {
         await viewModel.connect()
         await viewModel.startSession()
-        mockClient.sendPromptResult = .success(
-            try! JSONDecoder().decode(SessionPromptResult.self, from: """
+        mockClient.sendPromptResult = try .success(
+            JSONDecoder().decode(SessionPromptResult.self, from: XCTUnwrap("""
             {"sessionId":"mock-session-1","stopReason":"endTurn","content":"Hello!"}
-            """.data(using: .utf8)!)
+            """.data(using: .utf8)))
         )
         await viewModel.send("Hello")
         await Task.yield()
@@ -127,13 +127,13 @@ final class ChatViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.messages[1].content, "Hello!")
     }
 
-    func testSendUsesPromptResultContentWhenNoStreamingChunksArrive() async {
+    func testSendUsesPromptResultContentWhenNoStreamingChunksArrive() async throws {
         await viewModel.connect()
         await viewModel.startSession()
-        mockClient.sendPromptResult = .success(
-            try! JSONDecoder().decode(SessionPromptResult.self, from: """
+        mockClient.sendPromptResult = try .success(
+            JSONDecoder().decode(SessionPromptResult.self, from: XCTUnwrap("""
             {"sessionId":"mock-session-1","stopReason":"endTurn","content":"Final result reply"}
-            """.data(using: .utf8)!)
+            """.data(using: .utf8)))
         )
 
         await viewModel.send("Hello")
@@ -199,13 +199,13 @@ final class ChatViewModelTests: XCTestCase {
 
     // MARK: - Streaming Content
 
-    func testStreamingContentAppends() async {
+    func testStreamingContentAppends() async throws {
         await viewModel.connect()
         await viewModel.startSession()
-        mockClient.sendPromptResult = .success(
-            try! JSONDecoder().decode(SessionPromptResult.self, from: """
+        mockClient.sendPromptResult = try .success(
+            JSONDecoder().decode(SessionPromptResult.self, from: XCTUnwrap("""
             {"sessionId":"mock-session-1","stopReason":"endTurn"}
-            """.data(using: .utf8)!)
+            """.data(using: .utf8)))
         )
         await viewModel.send("Write")
         await Task.yield()
@@ -345,16 +345,16 @@ final class ChatViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.sessionId, "mock-session-1")
     }
 
-    func testStartNewConversationCreatesNewSession() async {
+    func testStartNewConversationCreatesNewSession() async throws {
         let server = ServerConnection(name: "Radxa", url: "http://radxa:8080")
         viewModel.serverManager.add(server)
         viewModel.prepareServer(server)
         await viewModel.connect()
         await viewModel.startSession()
-        mockClient.createSessionResult = .success(
-            try! JSONDecoder().decode(SessionNewResult.self, from: """
+        mockClient.createSessionResult = try .success(
+            JSONDecoder().decode(SessionNewResult.self, from: XCTUnwrap("""
             {"sessionId":"mock-session-2"}
-            """.data(using: .utf8)!)
+            """.data(using: .utf8)))
         )
 
         viewModel.startNewConversation()

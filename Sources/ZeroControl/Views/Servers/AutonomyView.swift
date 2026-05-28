@@ -43,8 +43,11 @@ struct AutonomyView: View {
 
             if viewModel.pendingReload {
                 Section {
-                    Label("Some changes require a daemon reload to take effect.", systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange).font(.caption2)
+                    Label(
+                        "Some changes require a daemon reload to take effect.",
+                        systemImage: "exclamationmark.triangle.fill"
+                    )
+                    .foregroundStyle(.orange).font(.caption2)
                     Button("Reload Daemon") {
                         Task { await viewModel.reload() }
                     }
@@ -269,9 +272,9 @@ private struct CommandEditorSheet: View {
                 .font(.body.monospaced())
                 .padding(.horizontal, 12)
                 .navigationTitle("Allowed Commands")
-                #if os(iOS)
+            #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
-                #endif
+            #endif
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel") { dismiss() }

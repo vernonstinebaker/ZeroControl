@@ -12,8 +12,11 @@ struct LogListView: View {
 
     var body: some View {
         List {
-            if isLoading && events.isEmpty {
-                Section { HStack { Spacer(); ProgressView(); Spacer() } }
+            if isLoading, events.isEmpty {
+                Section { HStack { Spacer()
+                    ProgressView()
+                    Spacer()
+                } }
             }
             ForEach(Array(events.enumerated()), id: \.offset) { _, event in
                 VStack(alignment: .leading, spacing: 4) {
@@ -35,8 +38,12 @@ struct LogListView: View {
             }
         }
         .overlay {
-            if !isLoading && events.isEmpty {
-                ContentUnavailableView("No Logs", systemImage: "text.alignleft", description: Text("No log events found"))
+            if !isLoading, events.isEmpty {
+                ContentUnavailableView(
+                    "No Logs",
+                    systemImage: "text.alignleft",
+                    description: Text("No log events found")
+                )
             }
         }
         .navigationTitle("Logs")
@@ -54,7 +61,9 @@ struct LogListView: View {
                 .navigationTitle("Filter Logs")
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Apply") { showingFilter = false; Task { await load() } }
+                        Button("Apply") { showingFilter = false
+                            Task { await load() }
+                        }
                     }
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel") { showingFilter = false }
@@ -80,7 +89,9 @@ struct LogListView: View {
     private func timestampFor(_ event: [String: Any]) -> String {
         if let ts = event["timestamp"] as? String {
             if let d = formatter.date(from: ts) ?? ISO8601DateFormatter().date(from: ts) {
-                let f = DateFormatter(); f.timeStyle = .medium; return f.string(from: d)
+                let f = DateFormatter()
+                f.timeStyle = .medium
+                return f.string(from: d)
             }
             return String(ts.suffix(12))
         }

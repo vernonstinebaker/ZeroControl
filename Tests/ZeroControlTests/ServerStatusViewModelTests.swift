@@ -31,7 +31,9 @@ final class ServerStatusViewModelTests: XCTestCase {
         return server
     }
 
-    private func d(_ json: String) -> Data { json.data(using: .utf8)! }
+    private func d(_ json: String) -> Data {
+        json.data(using: .utf8)!
+    }
 
     // MARK: - pollAll
 
@@ -46,7 +48,10 @@ final class ServerStatusViewModelTests: XCTestCase {
             d(#"{"paired":true,"runtime":{"components":{"core":{"status":"ok"}}}}"#), 200
         )
         MockURLProtocol.requestHandlers["/api/status"] = (
-            d(#"{"version":"0.8.0","model":"claude-3-5-sonnet-20241022","model_provider":"anthropic","autonomy":"full"}"#), 200
+            d(
+                #"{"version":"0.8.0","model":"claude-3-5-sonnet-20241022","model_provider":"anthropic","autonomy":"full"}"#
+            ),
+            200
         )
         MockURLProtocol.requestHandlers["/api/channels"] = (
             d(#"{"channels":[{"name":"discord.main","type":"discord"},{"name":"slack.ops","type":"slack"}]}"#), 200
@@ -55,15 +60,21 @@ final class ServerStatusViewModelTests: XCTestCase {
             d(#"{"sessions":[{"session_id":"s1"},{"session_id":"s2"},{"session_id":"s3"}]}"#), 200
         )
         MockURLProtocol.requestHandlers["/api/cron"] = (
-            d(#"{"jobs":[{"id":"c1","expression":"* * * * *","command":"ping","job_type":"command","agent_alias":"default","enabled":true,"delete_after_run":false}]}"#), 200
+            d(
+                #"{"jobs":[{"id":"c1","expression":"* * * * *","command":"ping","job_type":"command","agent_alias":"default","enabled":true,"delete_after_run":false}]}"#
+            ),
+            200
         )
         MockURLProtocol.requestHandlers["/api/skills/bundles"] = (
-            d(#"{"bundles":[{"alias":"builtin","directory":"/skills/builtin"},{"alias":"team","directory":"/skills/team"}]}"#), 200
+            d(
+                #"{"bundles":[{"alias":"builtin","directory":"/skills/builtin"},{"alias":"team","directory":"/skills/team"}]}"#
+            ),
+            200
         )
 
         await sut.pollAll()
 
-        if case .healthy(let version) = sut.statuses[server.id] {
+        if case let .healthy(version) = sut.statuses[server.id] {
             XCTAssertEqual(version, "0.8.0")
         } else {
             XCTFail("Expected .healthy(version: \"0.8.0\"), got \(String(describing: sut.statuses[server.id]))")
@@ -93,7 +104,7 @@ final class ServerStatusViewModelTests: XCTestCase {
 
         await sut.pollAll()
 
-        if case .healthy(let version) = sut.statuses[server.id] {
+        if case let .healthy(version) = sut.statuses[server.id] {
             XCTAssertNil(version)
         } else {
             XCTFail("Expected .healthy(version: nil), got \(String(describing: sut.statuses[server.id]))")
@@ -103,13 +114,15 @@ final class ServerStatusViewModelTests: XCTestCase {
     func testPollAll_degraded_componentError() async {
         let server = addTestServer()
         MockURLProtocol.requestHandlers["/health"] = (
-            d(#"{"paired":true,"runtime":{"components":{"discord":{"status":"error","last_error":"reconnect failed"}}}}"#),
+            d(
+                #"{"paired":true,"runtime":{"components":{"discord":{"status":"error","last_error":"reconnect failed"}}}}"#
+            ),
             200
         )
 
         await sut.pollAll()
 
-        if case .degraded(let component, let detail) = sut.statuses[server.id] {
+        if case let .degraded(component, detail) = sut.statuses[server.id] {
             XCTAssertEqual(component, "discord")
             XCTAssertEqual(detail, "reconnect failed")
         } else {
@@ -126,7 +139,7 @@ final class ServerStatusViewModelTests: XCTestCase {
 
         await sut.pollAll()
 
-        if case .degraded(let component, let detail) = sut.statuses[server.id] {
+        if case let .degraded(component, detail) = sut.statuses[server.id] {
             XCTAssertEqual(component, "telegram")
             XCTAssertNil(detail)
         } else {
@@ -140,7 +153,7 @@ final class ServerStatusViewModelTests: XCTestCase {
 
         await sut.pollAll()
 
-        if case .offline(let msg) = sut.statuses[server.id] {
+        if case let .offline(msg) = sut.statuses[server.id] {
             XCTAssertTrue(msg.contains("500"), "Expected '500' in message, got: \(msg)")
         } else {
             XCTFail("Expected .offline, got \(String(describing: sut.statuses[server.id]))")
@@ -153,7 +166,7 @@ final class ServerStatusViewModelTests: XCTestCase {
 
         await sut.pollAll()
 
-        if case .offline(let msg) = sut.statuses[server.id] {
+        if case let .offline(msg) = sut.statuses[server.id] {
             XCTAssertTrue(msg.contains("401"), "Expected '401' in message, got: \(msg)")
         } else {
             XCTFail("Expected .offline, got \(String(describing: sut.statuses[server.id]))")
@@ -191,7 +204,7 @@ final class ServerStatusViewModelTests: XCTestCase {
         if case .healthy = sut.statuses[s1.id] { /* ok */ } else {
             XCTFail("s1 expected .healthy, got \(String(describing: sut.statuses[s1.id]))")
         }
-        if case .degraded(let c, _) = sut.statuses[s2.id] {
+        if case let .degraded(c, _) = sut.statuses[s2.id] {
             XCTAssertEqual(c, "net")
         } else {
             XCTFail("s2 expected .degraded(net), got \(String(describing: sut.statuses[s2.id]))")

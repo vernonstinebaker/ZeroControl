@@ -22,8 +22,8 @@ struct ServerConnection: Codable, Identifiable, Equatable, Hashable {
         self.createdByApp = createdByApp
     }
 
-    // Custom decoder: `createdByApp` is a new field absent from previously persisted
-    // records. Default to `false` so old stored data migrates cleanly without data loss.
+    /// Custom decoder: `createdByApp` is a new field absent from previously persisted
+    /// records. Default to `false` so old stored data migrates cleanly without data loss.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)

@@ -16,10 +16,10 @@ enum ServerHealthStatus: Equatable {
 
     var label: String {
         switch self {
-        case .unknown:                           return "Unknown"
-        case .healthy:                           return "Online"
-        case .degraded(let c, _):               return "Degraded (\(c))"
-        case .offline:                           return "Offline"
+        case .unknown: "Unknown"
+        case .healthy: "Online"
+        case let .degraded(c, _): "Degraded (\(c))"
+        case .offline: "Offline"
         }
     }
 }
@@ -140,7 +140,7 @@ final class ServerStatusViewModel {
         pollingTask = Task(priority: .background) { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
-                await self.pollAll()
+                await pollAll()
                 try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
             }
         }
@@ -168,20 +168,22 @@ final class ServerStatusViewModel {
             async let apiStatusTask: StatusResponse? = try? await client.getApiStatus()
 
             let canUseProtectedManagement = health.requirePairing == false || hasCredentials
-            async let channelsTask: [ChannelInfo]? = canUseProtectedManagement ? (try? await client.listChannels()) : nil
-            async let sessionsTask: [SessionInfo]? = canUseProtectedManagement ? (try? await client.listSessions()) : nil
-            async let cronJobsTask: [CronJob]? = canUseProtectedManagement ? (try? await client.listCronJobs()) : nil
-            async let skillBundlesTask: [SkillBundle]? = canUseProtectedManagement ? (try? await client.listSkillBundles()) : nil
+            async let channelsTask: [ChannelInfo]? = await canUseProtectedManagement ? (try? client.listChannels()) :
+                nil
+            async let sessionsTask: [SessionInfo]? = await canUseProtectedManagement ? (try? client.listSessions()) :
+                nil
+            async let cronJobsTask: [CronJob]? = await canUseProtectedManagement ? (try? client.listCronJobs()) : nil
+            async let skillBundlesTask: [SkillBundle]? = await canUseProtectedManagement ?
+                (try? client.listSkillBundles()) : nil
 
             let apiStatus = await apiStatusTask
-            let healthStatus: ServerHealthStatus
-            if let degradedComponent {
-                healthStatus = .degraded(component: degradedComponent.name, detail: degradedComponent.detail)
+            let healthStatus: ServerHealthStatus = if let degradedComponent {
+                .degraded(component: degradedComponent.name, detail: degradedComponent.detail)
             } else {
-                healthStatus = .healthy(version: apiStatus?.version)
+                .healthy(version: apiStatus?.version)
             }
 
-            return ServerDashboardSummary(
+            return await ServerDashboardSummary(
                 health: healthStatus,
                 version: apiStatus?.version,
                 model: apiStatus?.model,
@@ -189,16 +191,16 @@ final class ServerStatusViewModel {
                 autonomy: apiStatus?.autonomy,
                 paired: health.paired,
                 requirePairing: health.requirePairing,
-                channelCount: await channelsTask?.count,
-                sessionCount: await sessionsTask?.count,
-                cronJobCount: await cronJobsTask?.count,
-                skillBundleCount: await skillBundlesTask?.count,
+                channelCount: channelsTask?.count,
+                sessionCount: sessionsTask?.count,
+                cronJobCount: cronJobsTask?.count,
+                skillBundleCount: skillBundlesTask?.count,
                 components: components,
                 lastChecked: checkedAt,
                 lastError: degradedComponent?.detail
             )
 
-        } catch ManagementError.httpError(let code, _) {
+        } catch let ManagementError.httpError(code, _) {
             return ServerDashboardSummary(
                 health: .offline(error: "HTTP \(code)"),
                 version: nil,

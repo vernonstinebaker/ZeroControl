@@ -35,8 +35,11 @@ struct AgentConfigView: View {
 
             if viewModel.pendingReload {
                 Section {
-                    Label("Some changes require a daemon reload to take effect.", systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange).font(.caption2)
+                    Label(
+                        "Some changes require a daemon reload to take effect.",
+                        systemImage: "exclamationmark.triangle.fill"
+                    )
+                    .foregroundStyle(.orange).font(.caption2)
                     Button("Reload Daemon") {
                         Task { await viewModel.reload() }
                     }
@@ -74,6 +77,11 @@ struct AgentConfigView: View {
             }
         }
         .onChange(of: viewModel.config) { _, new in
+            // Only sync drafts from config changes *after* the initial load has completed.
+            // Mutating @State during the very first layout/appearance of the List
+            // (triggered by the .task + config assignment) can cause AppKit layout
+            // engine exceptions on macOS inside NavigationSplitView + Form/NavigationStack.
+            guard viewModel.isLoaded else { return }
             if !modelFieldFocused { modelDraft = new.primaryModel }
             tempDraft = new.temperature
             iterDraft = new.maxToolIterations
@@ -94,9 +102,9 @@ struct AgentConfigView: View {
             TextField("Primary model", text: $modelDraft)
                 .focused($modelFieldFocused)
                 .autocorrectionDisabled()
-                #if os(iOS)
+            #if os(iOS)
                 .textInputAutocapitalization(.never)
-                #endif
+            #endif
                 .onSubmit {
                     Task { await viewModel.setPrimaryModel(modelDraft) }
                 }

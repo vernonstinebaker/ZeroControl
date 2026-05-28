@@ -33,7 +33,10 @@ struct PersonalityListView: View {
 
             if isLoadingAliases || isLoadingFiles {
                 Section {
-                    HStack { Spacer(); ProgressView(); Spacer() }
+                    HStack { Spacer()
+                        ProgressView()
+                        Spacer()
+                    }
                 }
             } else if let err = aliasError {
                 Section {
@@ -81,7 +84,7 @@ struct PersonalityListView: View {
             }
         }
         .overlay {
-            if !isLoadingAliases && !isLoadingFiles && index == nil && aliasError == nil {
+            if !isLoadingAliases, !isLoadingFiles, index == nil, aliasError == nil {
                 ContentUnavailableView(
                     "No Personality Files",
                     systemImage: "person.text.rectangle",
@@ -118,7 +121,7 @@ struct PersonalityListView: View {
             return
         }
         // Select the first alias (usually "default") — triggers onChange → loadFiles.
-        if !aliases.isEmpty && selectedAlias.isEmpty {
+        if !aliases.isEmpty, selectedAlias.isEmpty {
             selectedAlias = aliases[0]
             // onChange fires after selectedAlias is set, which calls loadFiles.
             // When the task fires synchronously we call loadFiles directly below.
@@ -152,7 +155,7 @@ struct PersonalityFileView: View {
     @State private var isSaving = false
     @State private var saveError: String?
 
-    private let maxChars = 20_000
+    private let maxChars = 20000
 
     private var client: ManagementClient {
         ManagementClient(baseURL: server.url, token: authToken)
@@ -213,7 +216,6 @@ struct PersonalityFileView: View {
         }
     }
 
-    @ViewBuilder
     private var editorSheet: some View {
         NavigationStack {
             VStack(spacing: 0) {

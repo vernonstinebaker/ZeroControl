@@ -200,7 +200,7 @@ final class ACPClient: ACPClientProtocol {
 
     private func listenForMessages(_ task: URLSessionWebSocketTask, generation: Int) async {
         do {
-            while connected && generation == connectionGeneration {
+            while connected, generation == connectionGeneration {
                 let message = try await task.receive()
                 guard generation == connectionGeneration else { return }
                 switch message {
@@ -232,8 +232,7 @@ final class ACPClient: ACPClientProtocol {
     private func backoffDelay() -> UInt64 {
         let base: UInt64 = 1_000_000_000
         let max: UInt64 = 30_000_000_000
-        let delay = min(base << min(reconnectAttempt, 5), max)
-        return delay
+        return min(base << min(reconnectAttempt, 5), max)
     }
 
     private func handleMessage(_ data: Data, generation: Int) {

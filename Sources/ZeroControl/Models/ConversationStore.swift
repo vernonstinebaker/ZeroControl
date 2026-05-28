@@ -26,7 +26,12 @@ final class ConversationStore {
         fetchConversations()
     }
 
-    func startNew(title: String = "New Chat", modelName: String = "", serverURL: String = "", sessionId: String? = nil) {
+    func startNew(
+        title: String = "New Chat",
+        modelName: String = "",
+        serverURL: String = "",
+        sessionId: String? = nil
+    ) {
         let record = ConversationRecord(
             title: title,
             modelName: modelName,

@@ -34,9 +34,17 @@ final class CronJobViewModel {
 
     // MARK: - CRUD
 
-    func create(name: String?, schedule: String, command: String?, prompt: String?,
-                agent: String, model: String?, jobType: String?,
-                deleteAfterRun: Bool? = nil, delivery: DeliveryConfig? = nil) async {
+    func create(
+        name: String?,
+        schedule: String,
+        command: String?,
+        prompt: String?,
+        agent: String,
+        model: String?,
+        jobType: String?,
+        deleteAfterRun: Bool? = nil,
+        delivery: DeliveryConfig? = nil
+    ) async {
         isSaving = true
         errorMessage = nil
         confirmationMessage = nil
@@ -64,16 +72,27 @@ final class CronJobViewModel {
         }
     }
 
-    func update(id: String, agent: String, name: String?, schedule: String?,
-                command: String?, prompt: String?) async {
+    func update(
+        id: String,
+        agent: String,
+        name: String?,
+        schedule: String?,
+        command: String?,
+        prompt: String?
+    ) async {
         isSaving = true
         errorMessage = nil
         confirmationMessage = nil
         defer { isSaving = false }
 
         do {
-            let body = CronJobPatchBody(agent: agent, name: name, schedule: schedule,
-                                        command: command, prompt: prompt)
+            let body = CronJobPatchBody(
+                agent: agent,
+                name: name,
+                schedule: schedule,
+                command: command,
+                prompt: prompt
+            )
             let updated = try await client.updateCronJob(id: id, body: body)
             if let idx = jobs.firstIndex(where: { $0.id == id }) {
                 jobs[idx] = updated
@@ -116,9 +135,13 @@ final class CronJobViewModel {
     }
 
     func toggleEnabled(job: CronJob) async {
-        await update(id: job.id, agent: job.agentAlias,
-                     name: job.name, schedule: job.expression,
-                     command: job.prompt?.isEmpty == false ? nil : job.command,
-                     prompt: job.prompt?.isEmpty == false ? job.prompt : nil)
+        await update(
+            id: job.id,
+            agent: job.agentAlias,
+            name: job.name,
+            schedule: job.expression,
+            command: job.prompt?.isEmpty == false ? nil : job.command,
+            prompt: job.prompt?.isEmpty == false ? job.prompt : nil
+        )
     }
 }

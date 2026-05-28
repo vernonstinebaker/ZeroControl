@@ -254,7 +254,7 @@ final class ManagementModelsTests: XCTestCase {
     }
 
     func testEncodePersonalityPutBody() throws {
-        let body = PersonalityPutBody(content: "new content", expectedMtimeMs: 1700000000000)
+        let body = PersonalityPutBody(content: "new content", expectedMtimeMs: 1_700_000_000_000)
         let data = try JSONEncoder().encode(body)
         let dict = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         XCTAssertEqual(dict?["content"] as? String, "new content")

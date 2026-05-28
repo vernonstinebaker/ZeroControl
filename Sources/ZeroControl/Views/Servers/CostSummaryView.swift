@@ -53,7 +53,6 @@ struct CostSummaryView: View {
 
     // MARK: - Sections
 
-    @ViewBuilder
     private func totalsSection(_ c: CostSummary) -> some View {
         Section("Totals") {
             if let s = c.sessionCostUsd {
@@ -86,7 +85,6 @@ struct CostSummaryView: View {
         }
     }
 
-    @ViewBuilder
     private func byModelSection(_ byModel: [String: ModelCostStats]) -> some View {
         Section("By Model") {
             ForEach(byModel.keys.sorted(), id: \.self) { key in
@@ -98,7 +96,6 @@ struct CostSummaryView: View {
         }
     }
 
-    @ViewBuilder
     private func byAgentSection(_ byAgent: [String: AgentCostStats]) -> some View {
         Section("By Agent") {
             ForEach(byAgent.keys.sorted(), id: \.self) { key in
@@ -112,7 +109,6 @@ struct CostSummaryView: View {
 
     // MARK: - Row helpers
 
-    @ViewBuilder
     private func spendRow(label: String, spent: Double, limit: Double) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {

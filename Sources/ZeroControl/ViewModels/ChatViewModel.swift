@@ -24,7 +24,10 @@ final class ChatViewModel {
 
     private let client: any ACPClientProtocol
 
-    var isReconnecting: Bool { client.isReconnecting }
+    var isReconnecting: Bool {
+        client.isReconnecting
+    }
+
     private var currentStreamTask: Task<Void, Error>?
     private var serverSelectionTask: Task<Void, Never>?
     private var didRestoreInitialServer = false
@@ -100,8 +103,8 @@ final class ChatViewModel {
         if let acpClient = client as? ACPClient {
             acpClient.onDisconnect = { [weak self] in
                 guard let self, self.serverManager.selectedChatServer != nil else { return }
-                self.connectionStatus = .error("Reconnecting...")
-                self.isConnected = false
+                connectionStatus = .error("Reconnecting...")
+                isConnected = false
             }
         }
 
@@ -476,7 +479,8 @@ final class ChatViewModel {
         serverURL = server.url
         authToken = server.authToken
 
-        let serverChanged = previousServerID != server.id || previousServerURL != server.url || previousAuthToken != server.authToken
+        let serverChanged = previousServerID != server.id || previousServerURL != server
+            .url || previousAuthToken != server.authToken
         let shouldRestoreExistingConversation = !startFreshConversation && hasSavedConversation(for: server.url)
 
         let requiresReconnect = forceReconnect || serverChanged || !isConnected
@@ -589,8 +593,9 @@ final class ChatViewModel {
         if let slot = chatSlotsByServerURL[serverURL] {
             messages = slot.messages
             sessionId = slot.sessionId
-            if let conversationID = slot.conversationID,
-               let conversation = conversationStore.conversation(id: conversationID)
+            if
+                let conversationID = slot.conversationID,
+                let conversation = conversationStore.conversation(id: conversationID)
             {
                 conversationStore.selectConversation(conversation)
             } else {

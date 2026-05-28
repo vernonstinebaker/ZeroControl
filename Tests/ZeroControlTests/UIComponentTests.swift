@@ -1,5 +1,5 @@
-import XCTest
 import SwiftUI
+import XCTest
 @testable import ZeroControlMac
 
 @MainActor
@@ -67,7 +67,7 @@ final class UIComponentTests: XCTestCase {
     }
 
     func testAppAppearanceDisplayNameUnique() {
-        let names = Set(AppAppearance.allCases.map { $0.displayName })
+        let names = Set(AppAppearance.allCases.map(\.displayName))
         XCTAssertEqual(names.count, 3)
     }
 

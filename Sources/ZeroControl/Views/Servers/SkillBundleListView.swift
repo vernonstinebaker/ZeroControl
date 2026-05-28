@@ -9,7 +9,10 @@ struct SkillBundleListView: View {
     var body: some View {
         List {
             if isLoading {
-                Section { HStack { Spacer(); ProgressView(); Spacer() } }
+                Section { HStack { Spacer()
+                    ProgressView()
+                    Spacer()
+                } }
             }
             ForEach(bundles) { bundle in
                 NavigationLink(destination: SkillListView(bundle: bundle, server: server, authToken: authToken)) {
@@ -21,7 +24,7 @@ struct SkillBundleListView: View {
             }
         }
         .overlay {
-            if !isLoading && bundles.isEmpty {
+            if !isLoading, bundles.isEmpty {
                 ContentUnavailableView("No Skills", systemImage: "book", description: Text("No skill bundles found"))
             }
         }
@@ -50,10 +53,18 @@ struct SkillListView: View {
     var body: some View {
         List {
             if isLoading {
-                Section { HStack { Spacer(); ProgressView(); Spacer() } }
+                Section { HStack { Spacer()
+                    ProgressView()
+                    Spacer()
+                } }
             }
             ForEach(skills) { skill in
-                NavigationLink(destination: SkillDetailView(bundle: bundle.alias, skill: skill, server: server, authToken: authToken)) {
+                NavigationLink(destination: SkillDetailView(
+                    bundle: bundle.alias,
+                    skill: skill,
+                    server: server,
+                    authToken: authToken
+                )) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(skill.name).font(.headline)
                         if let fm = skill.frontmatter, !fm.description.isEmpty {
@@ -69,7 +80,7 @@ struct SkillListView: View {
             }
         }
         .overlay {
-            if !isLoading && skills.isEmpty {
+            if !isLoading, skills.isEmpty {
                 ContentUnavailableView("No Skills", systemImage: "book", description: Text("No skills in this bundle"))
             }
         }
@@ -81,7 +92,7 @@ struct SkillListView: View {
     private func loadSkills() async {
         isLoading = true
         let client = ManagementClient(baseURL: server.url, token: authToken)
-        skills = (try? await client.listSkills(bundle: bundle.alias)) ?? []
+        skills = await (try? client.listSkills(bundle: bundle.alias)) ?? []
         isLoading = false
     }
 

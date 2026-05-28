@@ -133,19 +133,23 @@ final class AgentConfigViewModelTests: XCTestCase {
 
     // MARK: - 404 on optional config path
 
-    func testLoadWith404CompactionThresholdStillSucceeds() async {
+    func testLoadWith404CompactionThresholdStillSucceeds() async throws {
         // The compactionThreshold path (source-max-chars) returns 404 on real v0.8 servers.
         // getConfigPropertyOptional must return nil, and load must still succeed with the
         // default value of 8000.
-        MockURLProtocol.requestHandlers["source-max-chars"] =
-            ("Not Found".data(using: .utf8)!, 404)
+        try MockURLProtocol.requestHandlers["source-max-chars"] =
+            (XCTUnwrap("Not Found".data(using: .utf8)), 404)
         MockURLProtocol.responseData = jsonData(["value": 10, "pending_reload": false])
         MockURLProtocol.statusCode = 200
 
         await viewModel.load()
 
         XCTAssertTrue(viewModel.isLoaded, "isLoaded must be true even when compactionThreshold returns 404")
-        XCTAssertEqual(viewModel.config.compactionThreshold, 8000, "compactionThreshold must use default 8000 when path is absent (404)")
+        XCTAssertEqual(
+            viewModel.config.compactionThreshold,
+            8000,
+            "compactionThreshold must use default 8000 when path is absent (404)"
+        )
         XCTAssertNil(viewModel.errorMessage, "No error should be surfaced for missing optional config path")
     }
 

@@ -9,14 +9,18 @@ struct DoctorView: View {
     var body: some View {
         List {
             if isLoading {
-                Section { HStack { Spacer(); ProgressView(); Spacer() } }
+                Section { HStack { Spacer()
+                    ProgressView()
+                    Spacer()
+                } }
             } else if let r = report {
                 if let s = r.summary {
                     Section("Summary") {
                         HStack {
                             Label("\(s.ok)", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                             Spacer()
-                            Label("\(s.warnings)", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
+                            Label("\(s.warnings)", systemImage: "exclamationmark.triangle.fill")
+                                .foregroundStyle(.yellow)
                             Spacer()
                             Label("\(s.errors)", systemImage: "xmark.circle.fill").foregroundStyle(.red)
                         }
@@ -38,7 +42,11 @@ struct DoctorView: View {
                 }
             } else {
                 Section {
-                    ContentUnavailableView("No Diagnostics", systemImage: "stethoscope", description: Text("Run diagnostics to check system health"))
+                    ContentUnavailableView(
+                        "No Diagnostics",
+                        systemImage: "stethoscope",
+                        description: Text("Run diagnostics to check system health")
+                    )
                 }
             }
         }
@@ -55,10 +63,14 @@ struct DoctorView: View {
     }
 
     private func colorFor(_ s: String) -> Color {
-        switch s { case "ok": .green; case "warn", "warning": .yellow; default: .red }
+        switch s { case "ok": .green
+        case "warn", "warning": .yellow
+        default: .red }
     }
 
     private func iconFor(_ s: String) -> String {
-        switch s { case "ok": "checkmark.circle"; case "warn", "warning": "exclamationmark.triangle"; default: "xmark.circle" }
+        switch s { case "ok": "checkmark.circle"
+        case "warn", "warning": "exclamationmark.triangle"
+        default: "xmark.circle" }
     }
 }
