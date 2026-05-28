@@ -196,11 +196,20 @@ final class ManagementClient: Sendable {
     // MARK: - Config (full tree)
 
     func fetchFullConfig() async throws -> [String: Any] {
-        let data = try await getData("/api/config")
-        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw ManagementError.invalidResponse
+        do {
+            let data = try await getData("/api/config")
+            guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                throw ManagementError.invalidResponse
+            }
+            return json
+        } catch ManagementError.httpError(405, _) {
+            // Some ZeroClaw daemon versions (especially minimal/test images) do not
+            // register GET /api/config for the full nested tree and return 405.
+            // Fall back to the always-available list endpoint and synthesize a
+            // nested dictionary from the dotted paths so the explorer UI still works.
+            let listResp = try await listConfig()
+            return treeFromListEntries(listResp.entries)
         }
-        return json
     }
 
     // MARK: - Tool Catalog
@@ -493,4 +502,37 @@ enum ManagementError: Error, LocalizedError, Equatable {
         case .notConnected: "Not connected to a server"
         }
     }
+}
+
+// MARK: - Config tree fallback helper (outside class to keep type body length under lint limit)
+
+/// Builds a nested [String: Any] tree from flat ListEntry dotted paths (e.g. "agents.foo.bar").
+/// Used as a graceful fallback when GET /api/config returns 405 on some daemons.
+/// Leaves are represented with their kind (and secret flag) so the existing ConfigNode + row
+/// rendering continues to work and show hierarchy + counts.
+private func treeFromListEntries(_ entries: [ListEntry]) -> [String: Any] {
+    func insert(into dict: inout [String: Any], path: [String], entry: ListEntry) {
+        guard !path.isEmpty else { return }
+        if path.count == 1 {
+            let key = path[0]
+            let kind = entry.kind ?? "value"
+            let secret = (entry.isSecret ?? false) ? " (secret)" : ""
+            let overridden = (entry.isEnvOverridden ?? false) ? " (env)" : ""
+            dict[key] = "<\(kind)\(secret)\(overridden)>"
+            return
+        }
+        let head = path[0]
+        let tail = Array(path.dropFirst())
+        var child: [String: Any] = (dict[head] as? [String: Any]) ?? [:]
+        insert(into: &child, path: tail, entry: entry)
+        dict[head] = child
+    }
+
+    var root: [String: Any] = [:]
+    for e in entries {
+        let parts = e.path.split(separator: ".").map(String.init)
+        guard !parts.isEmpty else { continue }
+        insert(into: &root, path: parts, entry: e)
+    }
+    return root
 }

@@ -7,6 +7,7 @@ struct ConfigExplorerView: View {
     @State private var isLoading = false
     @State private var searchText = ""
     @State private var errorMessage: String?
+    @State private var hasLoaded = false
 
     var body: some View {
         List {
@@ -40,7 +41,12 @@ struct ConfigExplorerView: View {
         .navigationTitle("Config Explorer")
         .searchable(text: $searchText, placement: .automatic, prompt: "Search keys…")
         .refreshable { await load() }
-        .task { await load() }
+        .task {
+            if !hasLoaded {
+                hasLoaded = true
+                await load()
+            }
+        }
     }
 
     private func load() async {
