@@ -10,6 +10,8 @@ struct LogListView: View {
     @State private var showingFilter = false
     @State private var showInternal = false
     @State private var errorMessage: String?
+    @State private var daemonStartedAt: String?
+    @State private var isAtEnd: Bool?
     private let formatter = ISO8601DateFormatter()
 
     var body: some View {
@@ -51,7 +53,7 @@ struct LogListView: View {
                 ContentUnavailableView(
                     "No Logs",
                     systemImage: "text.alignleft",
-                    description: Text("Daemon event log is empty (or filtered)")
+                    description: emptyDescription
                 )
             }
         }
@@ -99,9 +101,35 @@ struct LogListView: View {
         }
     }
 
+    private var emptyDescription: Text {
+        var components: [String] = []
+
+        if let started = daemonStartedAt {
+            // Show a shortened version of the timestamp
+            let short = started.prefix(19) // YYYY-MM-DDTHH:MM:SS
+            components.append("Daemon started \(short)")
+        }
+
+        if let end = isAtEnd {
+            components.append(end ? "reached end of log" : "more logs may exist")
+        }
+
+        let filterDesc = showInternal ? "internal events included" : "internal events hidden"
+        components.append("no events returned (\(filterDesc))")
+
+        if components.isEmpty {
+            return Text("Daemon event log is empty (or filtered)")
+        } else {
+            return Text(components.joined(separator: " • "))
+        }
+    }
+
     private func load() async {
         isLoading = true
         errorMessage = nil
+        daemonStartedAt = nil
+        isAtEnd = nil
+
         let client = ManagementClient(baseURL: server.url, token: authToken)
         do {
             let resp = try await client.fetchLogs(
@@ -110,6 +138,8 @@ struct LogListView: View {
                 hideInternal: showInternal ? false : true
             )
             events = resp.events ?? []
+            daemonStartedAt = resp.daemonStartedAt
+            isAtEnd = resp.atEnd
         } catch {
             errorMessage = error.localizedDescription
             events = []
