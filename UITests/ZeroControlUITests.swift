@@ -113,7 +113,9 @@ final class ZeroControlUITests: XCTestCase {
         )
     }
 
-    /// Clicks a NavigationLink button by its accessibility identifier.
+    /// Clicks a navigation link button by its accessibility identifier.
+    /// Note: ServerDetailView uses modern value-based NavigationLink + .navigationDestination
+    /// (as of phase 10). The test surface (identifiers, back buttons, titles) remains unchanged.
     private func clickNav(_ id: String) {
         let btn = app.buttons[id].firstMatch
         XCTAssert(btn.waitForExistence(timeout: 8), "Nav link '\(id)' not found")
