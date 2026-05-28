@@ -891,6 +891,28 @@ struct ServerCard: View {
 struct ServerDetailView: View {
     let server: ServerConnection
     let viewModel: ChatViewModel
+
+    /// Value type used for modern NavigationLink(value:) + .navigationDestination
+    /// in the Management and System sections. Keeps the legacy destination:
+    /// pattern from polluting the view while still supporting the existing
+    /// accessibility identifiers used by UI tests.
+    private enum ServerManagementDestination: Hashable {
+        case agentConfig
+        case autonomy
+        case cronJobs
+        case channels
+        case memory
+        case sessions
+        case models
+        case skills
+        case cost
+        case doctor
+        case personality
+        case devices
+        case logs
+        case tools
+        case configExplorer
+    }
     @Environment(\.dismiss) private var dismiss
     @State private var pairCode = ""
     @State private var isPairing = false
@@ -1021,68 +1043,110 @@ struct ServerDetailView: View {
             // ── Management ────────────────────────────────────────
             if let token = managementToken {
                 Section("Management") {
-                    NavigationLink(destination: AgentConfigView(server: server, authToken: token)) {
+                    NavigationLink(value: ServerManagementDestination.agentConfig) {
                         settingsRow("Agent Configuration", icon: "slider.horizontal.3", color: .blue)
                     }
                     .accessibilityIdentifier("nav_agent_config")
-                    NavigationLink(destination: AutonomyView(server: server, authToken: token)) {
+                    NavigationLink(value: ServerManagementDestination.autonomy) {
                         settingsRow("Autonomy & Safety", icon: "shield", color: .orange)
                     }
                     .accessibilityIdentifier("nav_autonomy")
-                    NavigationLink(destination: CronJobListView(server: server, authToken: token)) {
+                    NavigationLink(value: ServerManagementDestination.cronJobs) {
                         settingsRow("Cron Jobs", icon: "clock.arrow.2.circlepath", color: .purple)
                     }
                     .accessibilityIdentifier("nav_cron_jobs")
-                    NavigationLink(destination: ChannelStatusListView(server: server, authToken: token)) {
+                    NavigationLink(value: ServerManagementDestination.channels) {
                         settingsRow("Channels", icon: "antenna.radiowaves.left.and.right", color: .green)
                     }
                     .accessibilityIdentifier("nav_channels")
-                    NavigationLink(destination: MemoryListView(server: server, authToken: token)) {
+                    NavigationLink(value: ServerManagementDestination.memory) {
                         settingsRow("Memory", icon: "brain", color: .pink)
                     }
                     .accessibilityIdentifier("nav_memory")
-                    NavigationLink(destination: SessionListView(server: server, authToken: token)) {
+                    NavigationLink(value: ServerManagementDestination.sessions) {
                         settingsRow("Sessions", icon: "rectangle.3.group", color: .cyan)
                     }
                     .accessibilityIdentifier("nav_sessions")
-                    NavigationLink(destination: ModelProviderListView(server: server, authToken: token)) {
+                    NavigationLink(value: ServerManagementDestination.models) {
                         settingsRow("Models", icon: "cpu", color: .teal)
                     }
                     .accessibilityIdentifier("nav_models")
-                    NavigationLink(destination: SkillBundleListView(server: server, authToken: token)) {
+                    NavigationLink(value: ServerManagementDestination.skills) {
                         settingsRow("Skills", icon: "book.closed", color: .brown)
                     }
                     .accessibilityIdentifier("nav_skills")
-                    NavigationLink(destination: ToolCatalogView(server: server, authToken: token)) {
+                    NavigationLink(value: ServerManagementDestination.tools) {
                         settingsRow("Tool Catalog", icon: "wrench.adjustable", color: .gray)
                     }
                     .accessibilityIdentifier("nav_tools")
                 }
+                .navigationDestination(for: ServerManagementDestination.self) { destination in
+                    switch destination {
+                    case .agentConfig:
+                        AgentConfigView(server: server, authToken: token)
+                    case .autonomy:
+                        AutonomyView(server: server, authToken: token)
+                    case .cronJobs:
+                        CronJobListView(server: server, authToken: token)
+                    case .channels:
+                        ChannelStatusListView(server: server, authToken: token)
+                    case .memory:
+                        MemoryListView(server: server, authToken: token)
+                    case .sessions:
+                        SessionListView(server: server, authToken: token)
+                    case .models:
+                        ModelProviderListView(server: server, authToken: token)
+                    case .skills:
+                        SkillBundleListView(server: server, authToken: token)
+                    case .tools:
+                        ToolCatalogView(server: server, authToken: token)
+                    default:
+                        EmptyView()
+                    }
+                }
                 Section("System") {
-                    NavigationLink(destination: CostSummaryView(server: server, authToken: token)) {
+                    NavigationLink(value: ServerManagementDestination.cost) {
                         settingsRow("Cost & Usage", icon: "banknote", color: .mint)
                     }
                     .accessibilityIdentifier("nav_cost")
-                    NavigationLink(destination: DoctorView(server: server, authToken: token)) {
+                    NavigationLink(value: ServerManagementDestination.doctor) {
                         settingsRow("Diagnostics", icon: "stethoscope", color: .red)
                     }
                     .accessibilityIdentifier("nav_doctor")
-                    NavigationLink(destination: PersonalityListView(server: server, authToken: token)) {
+                    NavigationLink(value: ServerManagementDestination.personality) {
                         settingsRow("Personality", icon: "person.text.rectangle", color: .indigo)
                     }
                     .accessibilityIdentifier("nav_personality")
-                    NavigationLink(destination: DeviceListView(server: server, authToken: token)) {
+                    NavigationLink(value: ServerManagementDestination.devices) {
                         settingsRow("Devices", icon: "ipad", color: .blue)
                     }
                     .accessibilityIdentifier("nav_devices")
-                    NavigationLink(destination: LogListView(server: server, authToken: token)) {
+                    NavigationLink(value: ServerManagementDestination.logs) {
                         settingsRow("Logs", icon: "text.alignleft", color: .gray)
                     }
                     .accessibilityIdentifier("nav_logs")
-                    NavigationLink(destination: ConfigExplorerView(server: server, authToken: token)) {
+                    NavigationLink(value: ServerManagementDestination.configExplorer) {
                         settingsRow("Config Explorer", icon: "list.bullet.rectangle", color: .gray)
                     }
                     .accessibilityIdentifier("nav_config_explorer")
+                }
+                .navigationDestination(for: ServerManagementDestination.self) { destination in
+                    switch destination {
+                    case .cost:
+                        CostSummaryView(server: server, authToken: token)
+                    case .doctor:
+                        DoctorView(server: server, authToken: token)
+                    case .personality:
+                        PersonalityListView(server: server, authToken: token)
+                    case .devices:
+                        DeviceListView(server: server, authToken: token)
+                    case .logs:
+                        LogListView(server: server, authToken: token)
+                    case .configExplorer:
+                        ConfigExplorerView(server: server, authToken: token)
+                    default:
+                        EmptyView()
+                    }
                 }
             }
 
