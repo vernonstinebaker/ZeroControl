@@ -913,6 +913,7 @@ struct ServerDetailView: View {
         case tools
         case configExplorer
     }
+
     @Environment(\.dismiss) private var dismiss
     @State private var pairCode = ""
     @State private var isPairing = false
@@ -1080,30 +1081,6 @@ struct ServerDetailView: View {
                     }
                     .accessibilityIdentifier("nav_tools")
                 }
-                .navigationDestination(for: ServerManagementDestination.self) { destination in
-                    switch destination {
-                    case .agentConfig:
-                        AgentConfigView(server: server, authToken: token)
-                    case .autonomy:
-                        AutonomyView(server: server, authToken: token)
-                    case .cronJobs:
-                        CronJobListView(server: server, authToken: token)
-                    case .channels:
-                        ChannelStatusListView(server: server, authToken: token)
-                    case .memory:
-                        MemoryListView(server: server, authToken: token)
-                    case .sessions:
-                        SessionListView(server: server, authToken: token)
-                    case .models:
-                        ModelProviderListView(server: server, authToken: token)
-                    case .skills:
-                        SkillBundleListView(server: server, authToken: token)
-                    case .tools:
-                        ToolCatalogView(server: server, authToken: token)
-                    default:
-                        EmptyView()
-                    }
-                }
                 Section("System") {
                     NavigationLink(value: ServerManagementDestination.cost) {
                         settingsRow("Cost & Usage", icon: "banknote", color: .mint)
@@ -1129,24 +1106,6 @@ struct ServerDetailView: View {
                         settingsRow("Config Explorer", icon: "list.bullet.rectangle", color: .gray)
                     }
                     .accessibilityIdentifier("nav_config_explorer")
-                }
-                .navigationDestination(for: ServerManagementDestination.self) { destination in
-                    switch destination {
-                    case .cost:
-                        CostSummaryView(server: server, authToken: token)
-                    case .doctor:
-                        DoctorView(server: server, authToken: token)
-                    case .personality:
-                        PersonalityListView(server: server, authToken: token)
-                    case .devices:
-                        DeviceListView(server: server, authToken: token)
-                    case .logs:
-                        LogListView(server: server, authToken: token)
-                    case .configExplorer:
-                        ConfigExplorerView(server: server, authToken: token)
-                    default:
-                        EmptyView()
-                    }
                 }
             }
 
@@ -1192,6 +1151,72 @@ struct ServerDetailView: View {
             }
         }
         .formStyle(.grouped)
+        .navigationDestination(for: ServerManagementDestination.self) { destination in
+            switch destination {
+            // Management
+            case .agentConfig:
+                if let t = managementToken {
+                    AgentConfigView(server: server, authToken: t)
+                }
+            case .autonomy:
+                if let t = managementToken {
+                    AutonomyView(server: server, authToken: t)
+                }
+            case .cronJobs:
+                if let t = managementToken {
+                    CronJobListView(server: server, authToken: t)
+                }
+            case .channels:
+                if let t = managementToken {
+                    ChannelStatusListView(server: server, authToken: t)
+                }
+            case .memory:
+                if let t = managementToken {
+                    MemoryListView(server: server, authToken: t)
+                }
+            case .sessions:
+                if let t = managementToken {
+                    SessionListView(server: server, authToken: t)
+                }
+            case .models:
+                if let t = managementToken {
+                    ModelProviderListView(server: server, authToken: t)
+                }
+            case .skills:
+                if let t = managementToken {
+                    SkillBundleListView(server: server, authToken: t)
+                }
+            case .tools:
+                if let t = managementToken {
+                    ToolCatalogView(server: server, authToken: t)
+                }
+            // System
+            case .cost:
+                if let t = managementToken {
+                    CostSummaryView(server: server, authToken: t)
+                }
+            case .doctor:
+                if let t = managementToken {
+                    DoctorView(server: server, authToken: t)
+                }
+            case .personality:
+                if let t = managementToken {
+                    PersonalityListView(server: server, authToken: t)
+                }
+            case .devices:
+                if let t = managementToken {
+                    DeviceListView(server: server, authToken: t)
+                }
+            case .logs:
+                if let t = managementToken {
+                    LogListView(server: server, authToken: t)
+                }
+            case .configExplorer:
+                if let t = managementToken {
+                    ConfigExplorerView(server: server, authToken: t)
+                }
+            }
+        }
         .navigationTitle(server.displayName)
         .task {
             guard health == nil, status == nil else { return }
