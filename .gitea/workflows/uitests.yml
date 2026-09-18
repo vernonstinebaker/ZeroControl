@@ -9,7 +9,6 @@ on:
 jobs:
   ui-tests:
     # Must run on vdsmacbookair (Gitea self-hosted runner, label: self-hosted).
-    # xcodegen is installed here via Homebrew before generating the project.
     runs-on: self-hosted
 
     env:
@@ -20,12 +19,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Install xcodegen
-        run: brew install --quiet xcodegen
-
-      - name: Generate xcodeproj
-        run: xcodegen generate
 
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode.app
