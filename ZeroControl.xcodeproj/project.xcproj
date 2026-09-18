@@ -1,0 +1,344 @@
+{
+  "default-configuration": "Debug",
+  "configurations": [
+    "Debug",
+    "Release",
+  ],
+  "localizations": {
+    "development": "en",
+    "supported": [
+      "Base",
+    ],
+  },
+  "files": [
+    {
+      "kind": "group",
+      "path": "Sources/ZeroControl",
+      "children": [
+        {
+          "path": "App.swift",
+          "target-membership": [
+            "ZeroControl/compile-sources",
+            "ZeroControlMac/compile-sources",
+          ],
+        },
+        { "path": "Info-Mac.plist", "target-membership": [ "ZeroControl/resources" ] },
+        { "path": "Info.plist", "target-membership": [ "ZeroControlMac/resources" ] },
+        {
+          "kind": "group",
+          "path": "ACP",
+          "children": [
+            {
+              "path": "ACPClient.swift",
+              "target-membership": [
+                "ZeroControl/compile-sources",
+                "ZeroControlMac/compile-sources",
+              ],
+            }, {
+              "path": "ACPClientProtocol.swift",
+              "target-membership": [
+                "ZeroControl/compile-sources",
+                "ZeroControlMac/compile-sources",
+              ],
+            }, {
+              "path": "ACPConnectionConfig.swift",
+              "target-membership": [
+                "ZeroControl/compile-sources",
+                "ZeroControlMac/compile-sources",
+              ],
+            }, {
+              "path": "ACPMessages.swift",
+              "target-membership": [
+                "ZeroControl/compile-sources",
+                "ZeroControlMac/compile-sources",
+              ],
+            },
+          ],
+        }, {
+          "kind": "group",
+          "path": "Models",
+          "children": [
+            {
+              "path": "AppearanceManager.swift",
+              "target-membership": [
+                "ZeroControl/compile-sources",
+                "ZeroControlMac/compile-sources",
+              ],
+            }, {
+              "path": "ChatMessage.swift",
+              "target-membership": [
+                "ZeroControl/compile-sources",
+                "ZeroControlMac/compile-sources",
+              ],
+            }, {
+              "path": "ConversationRecord.swift",
+              "target-membership": [
+                "ZeroControl/compile-sources",
+                "ZeroControlMac/compile-sources",
+              ],
+            }, {
+              "path": "ConversationStore.swift",
+              "target-membership": [
+                "ZeroControl/compile-sources",
+                "ZeroControlMac/compile-sources",
+              ],
+            }, {
+              "path": "ServerManager.swift",
+              "target-membership": [
+                "ZeroControl/compile-sources",
+                "ZeroControlMac/compile-sources",
+              ],
+            },
+          ],
+        }, {
+          "kind": "group",
+          "path": "ViewModels",
+          "children": [
+            {
+              "path": "ChatViewModel.swift",
+              "target-membership": [
+                "ZeroControl/compile-sources",
+                "ZeroControlMac/compile-sources",
+              ],
+            },
+          ],
+        }, {
+          "kind": "group",
+          "path": "Views",
+          "children": [
+            {
+              "kind": "group",
+              "path": "Chat",
+              "children": [
+                {
+                  "path": "ChatView.swift",
+                  "target-membership": [
+                    "ZeroControl/compile-sources",
+                    "ZeroControlMac/compile-sources",
+                  ],
+                }, {
+                  "path": "PermissionApprovalSheet.swift",
+                  "target-membership": [
+                    "ZeroControl/compile-sources",
+                    "ZeroControlMac/compile-sources",
+                  ],
+                },
+              ],
+            }, {
+              "kind": "group",
+              "path": "Components",
+              "children": [
+                {
+                  "path": "DesignTokens.swift",
+                  "target-membership": [
+                    "ZeroControl/compile-sources",
+                    "ZeroControlMac/compile-sources",
+                  ],
+                }, {
+                  "path": "ModelPickerView.swift",
+                  "target-membership": [
+                    "ZeroControl/compile-sources",
+                    "ZeroControlMac/compile-sources",
+                  ],
+                }, {
+                  "path": "SharedComponents.swift",
+                  "target-membership": [
+                    "ZeroControl/compile-sources",
+                    "ZeroControlMac/compile-sources",
+                  ],
+                },
+              ],
+            },
+            { "kind": "group", "path": "Dashboard" },
+            {
+              "kind": "group",
+              "path": "Settings",
+              "children": [
+                {
+                  "path": "SettingsContentViews.swift",
+                  "target-membership": [
+                    "ZeroControl/compile-sources",
+                    "ZeroControlMac/compile-sources",
+                  ],
+                }, {
+                  "path": "SettingsView.swift",
+                  "target-membership": [
+                    "ZeroControl/compile-sources",
+                    "ZeroControlMac/compile-sources",
+                  ],
+                }, {
+                  "path": "SidebarSettingsView.swift",
+                  "target-membership": [
+                    "ZeroControl/compile-sources",
+                    "ZeroControlMac/compile-sources",
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    }, {
+      "kind": "group",
+      "path": "Tests/ZeroControlTests",
+      "children": [
+        { "path": "ACPE2ETests.swift", "target-membership": [ "ZeroControlTests/compile-sources" ] },
+      ],
+    }, {
+      "kind": "group",
+      "name": "Products",
+      "children": [
+        { "path": "<PRODUCTS>/ZeroControl.app", "id": "6960EE5A0D7FA4839F16B065", "index": false },
+        { "path": "<PRODUCTS>/ZeroControlMac.app", "id": "7A4D23C799122EA3D9ABD54F", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/ZeroControlTests.xctest", "id": "A787F67B80A41EE66428F8FE", "type": "wrapper.cfbundle", "index": false },
+      ],
+    },
+  ],
+  "targets": [
+    {
+      "name": "ZeroControl",
+      "id": "E376B1F8101C8C04F46EDBB4",
+      "product": "Products/ZeroControl.app",
+      "product-type": "application",
+      "legacy-provisioning-style": "automatic",
+      "legacy-team-id": "KM3W5N4WXF",
+      "build-phases": [
+        "compile-sources",
+        "resources",
+      ],
+      "build-settings": {
+        "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
+        "CODE_SIGN_IDENTITY": "iPhone Developer",
+        "CURRENT_PROJECT_VERSION": "1",
+        "INFOPLIST_FILE": "Sources/ZeroControl/Info.plist",
+        "LD_RUNPATH_SEARCH_PATHS": [
+          "$(inherited)",
+          "@executable_path/Frameworks",
+        ],
+        "MARKETING_VERSION": "0.2.0",
+        "PRODUCT_BUNDLE_IDENTIFIER": "plus.agility.zerocontrol",
+        "SDKROOT": "iphoneos",
+        "TARGETED_DEVICE_FAMILY": "1,2",
+      },
+    }, {
+      "name": "ZeroControlMac",
+      "id": "A8155594674C01823313A086",
+      "product": "Products/ZeroControlMac.app",
+      "product-type": "application",
+      "legacy-provisioning-style": "automatic",
+      "legacy-team-id": "KM3W5N4WXF",
+      "build-phases": [
+        "compile-sources",
+        "resources",
+      ],
+      "build-settings": {
+        "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
+        "COMBINE_HIDPI_IMAGES": "YES",
+        "CURRENT_PROJECT_VERSION": "1",
+        "INFOPLIST_FILE": "Sources/ZeroControl/Info-Mac.plist",
+        "LD_RUNPATH_SEARCH_PATHS": [
+          "$(inherited)",
+          "@executable_path/../Frameworks",
+        ],
+        "MARKETING_VERSION": "0.2.0",
+        "PRODUCT_BUNDLE_IDENTIFIER": "plus.agility.zerocontrol.mac",
+        "SDKROOT": "macosx",
+      },
+    }, {
+      "name": "ZeroControlTests",
+      "id": "4F3786C53BD1C98DED2E5E02",
+      "product": "Products/ZeroControlTests.xctest",
+      "product-type": "bundle.unit-test",
+      "legacy-provisioning-style": "automatic",
+      "legacy-team-id": "KM3W5N4WXF",
+      "dependencies": [
+        "ZeroControlMac",
+      ],
+      "build-phases": [
+        "compile-sources",
+      ],
+      "build-settings": {
+        "BUNDLE_LOADER": "$(TEST_HOST)",
+        "COMBINE_HIDPI_IMAGES": "YES",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "LD_RUNPATH_SEARCH_PATHS": [
+          "$(inherited)",
+          "@executable_path/../Frameworks",
+          "@loader_path/../Frameworks",
+        ],
+        "PRODUCT_BUNDLE_IDENTIFIER": "plus.agility.ZeroControlTests",
+        "SDKROOT": "macosx",
+        "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/ZeroControlMac.app/Contents/MacOS/ZeroControlMac",
+      },
+    },
+  ],
+  "build-settings": {
+    "ALWAYS_SEARCH_USER_PATHS": "NO",
+    "CLANG_ANALYZER_NONNULL": "YES",
+    "CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION": "YES_AGGRESSIVE",
+    "CLANG_CXX_LANGUAGE_STANDARD": "gnu++14",
+    "CLANG_CXX_LIBRARY": "libc++",
+    "CLANG_ENABLE_MODULES": "YES",
+    "CLANG_ENABLE_OBJC_ARC": "YES",
+    "CLANG_ENABLE_OBJC_WEAK": "YES",
+    "CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING": "YES",
+    "CLANG_WARN_BOOL_CONVERSION": "YES",
+    "CLANG_WARN_COMMA": "YES",
+    "CLANG_WARN_CONSTANT_CONVERSION": "YES",
+    "CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS": "YES",
+    "CLANG_WARN_DIRECT_OBJC_ISA_USAGE": "YES_ERROR",
+    "CLANG_WARN_DOCUMENTATION_COMMENTS": "YES",
+    "CLANG_WARN_EMPTY_BODY": "YES",
+    "CLANG_WARN_ENUM_CONVERSION": "YES",
+    "CLANG_WARN_INFINITE_RECURSION": "YES",
+    "CLANG_WARN_INT_CONVERSION": "YES",
+    "CLANG_WARN_NON_LITERAL_NULL_CONVERSION": "YES",
+    "CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF": "YES",
+    "CLANG_WARN_OBJC_LITERAL_CONVERSION": "YES",
+    "CLANG_WARN_OBJC_ROOT_CLASS": "YES_ERROR",
+    "CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER": "YES",
+    "CLANG_WARN_RANGE_LOOP_ANALYSIS": "YES",
+    "CLANG_WARN_STRICT_PROTOTYPES": "YES",
+    "CLANG_WARN_SUSPICIOUS_MOVE": "YES",
+    "CLANG_WARN_UNGUARDED_AVAILABILITY": "YES_AGGRESSIVE",
+    "CLANG_WARN_UNREACHABLE_CODE": "YES",
+    "CLANG_WARN__DUPLICATE_METHOD_MATCH": "YES",
+    "CODE_SIGN_STYLE": "Automatic",
+    "COPY_PHASE_STRIP": "NO",
+    "DEBUG_INFORMATION_FORMAT[config=Debug]": "dwarf",
+    "DEBUG_INFORMATION_FORMAT[config=Release]": "dwarf-with-dsym",
+    "DEVELOPMENT_TEAM": "KM3W5N4WXF",
+    "ENABLE_NS_ASSERTIONS[config=Release]": "NO",
+    "ENABLE_STRICT_OBJC_MSGSEND": "YES",
+    "ENABLE_TESTABILITY[config=Debug]": "YES",
+    "ENABLE_USER_SCRIPT_SANDBOXING": "NO",
+    "GCC_C_LANGUAGE_STANDARD": "gnu11",
+    "GCC_DYNAMIC_NO_PIC[config=Debug]": "NO",
+    "GCC_NO_COMMON_BLOCKS": "YES",
+    "GCC_OPTIMIZATION_LEVEL[config=Debug]": "0",
+    "GCC_PREPROCESSOR_DEFINITIONS[config=Debug]": [
+      "$(inherited)",
+      "DEBUG=1",
+    ],
+    "GCC_WARN_64_TO_32_BIT_CONVERSION": "YES",
+    "GCC_WARN_ABOUT_RETURN_TYPE": "YES_ERROR",
+    "GCC_WARN_UNDECLARED_SELECTOR": "YES",
+    "GCC_WARN_UNINITIALIZED_AUTOS": "YES_AGGRESSIVE",
+    "GCC_WARN_UNUSED_FUNCTION": "YES",
+    "GCC_WARN_UNUSED_VARIABLE": "YES",
+    "IPHONEOS_DEPLOYMENT_TARGET": "26.0",
+    "MACOSX_DEPLOYMENT_TARGET": "15.0",
+    "MTL_ENABLE_DEBUG_INFO[config=Debug]": "INCLUDE_SOURCE",
+    "MTL_ENABLE_DEBUG_INFO[config=Release]": "NO",
+    "MTL_FAST_MATH": "YES",
+    "ONLY_ACTIVE_ARCH[config=Debug]": "YES",
+    "PRODUCT_NAME": "$(TARGET_NAME)",
+    "SWIFT_ACTIVE_COMPILATION_CONDITIONS[config=Debug]": "DEBUG",
+    "SWIFT_COMPILATION_MODE[config=Release]": "wholemodule",
+    "SWIFT_OPTIMIZATION_LEVEL[config=Debug]": "-Onone",
+    "SWIFT_OPTIMIZATION_LEVEL[config=Release]": "-O",
+    "SWIFT_STRICT_CONCURRENCY": "complete",
+    "SWIFT_VERSION": "6.0",
+  },
+  "last-upgrade": "26.3",
+}
