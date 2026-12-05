@@ -25,3 +25,7 @@ AGENTS.local.md
 # Periphery
 .periphery_cache/
 build/
+
+# Local signing file — machine-wide, symlinked here; never commit it
+Local.xcconfig
+**/Local.xcconfig

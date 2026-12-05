@@ -1,8 +1,8 @@
 {
   "default-configuration": "Debug",
   "configurations": [
-    "Debug",
-    "Release",
+    { "name": "Debug", "file": { "anchor": "Config", "relative-path": "Signing.xcconfig" } },
+    { "name": "Release", "file": { "anchor": "Config", "relative-path": "Signing.xcconfig" } },
   ],
   "localizations": {
     "development": "en",
@@ -11,6 +11,7 @@
     ],
   },
   "files": [
+    { "kind": "folder", "path": "Config" },
     {
       "kind": "group",
       "path": "UITests",
@@ -322,7 +323,7 @@
       "kind": "group",
       "name": "Products",
       "children": [
-        { "path": "<PRODUCTS>/ZeroControliOS.app", "id": "48CD9D41AB316CD7C284854A", "index": false },
+        { "path": "<PRODUCTS>/ZeroControliOS.app", "id": "48CD9D41AB316CD7C284854A", "type": "wrapper.application", "index": false },
         { "path": "<PRODUCTS>/ZeroControlMac.app", "id": "7A4D23C799122EA3D9ABD54F", "type": "wrapper.application", "index": false },
         { "path": "<PRODUCTS>/ZeroControlTests.xctest", "id": "A787F67B80A41EE66428F8FE", "type": "wrapper.cfbundle", "index": false },
         { "path": "<PRODUCTS>/ZeroControlUITests.xctest", "id": "EE1BB2B2F5DBB4F7CCF0500C", "type": "wrapper.cfbundle", "index": false },
@@ -469,7 +470,6 @@
     "COPY_PHASE_STRIP": "NO",
     "DEBUG_INFORMATION_FORMAT[config=Debug]": "dwarf",
     "DEBUG_INFORMATION_FORMAT[config=Release]": "dwarf-with-dsym",
-    "DEVELOPMENT_TEAM": "KM3W5N4WXF",
     "ENABLE_NS_ASSERTIONS[config=Release]": "NO",
     "ENABLE_STRICT_OBJC_MSGSEND": "YES",
     "ENABLE_TESTABILITY[config=Debug]": "YES",
